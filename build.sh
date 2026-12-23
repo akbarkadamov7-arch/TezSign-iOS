@@ -8,7 +8,7 @@ mkdir "$stage/Payload"
 app="$stage/Payload/TezSign.app"
 ditto "$stage/Build/Build/Products/Release-iphoneos/TezSign.app" "$app"
 plutil -lint "$app/Info.plist"
-lipo -verify_arch arm64 "$app/TezSign"
+lipo "$app/TezSign" -verify_arch arm64
 out="$PWD/TezSign-unsigned.ipa"
 (cd "$stage" && /usr/bin/zip -qry TezSign.ipa Payload && unzip -tq TezSign.ipa)
 cp "$stage/TezSign.ipa" "$out"
