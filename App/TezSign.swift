@@ -5,7 +5,7 @@ import Security
 @main
 struct TezSignApp: App {
     var body: some Scene {
-        WindowGroup { Home().preferredColorScheme(.dark).tint(.blue) }
+        WindowGroup { Home().tint(.blue) }
     }
 }
 
@@ -22,7 +22,17 @@ struct Home: View {
     @State private var job: Job?
     @State private var busy = false
     @State private var error = ""
-    @State private var results: [URL] = []
+    @State private var destination = URL.documentsDirectory
+    @State private var revision = 0
+    @State private var installFile: URL?
+    @State private var showingInstall = false
+    @State private var identity: SecIdentity?
+    @StateObject private var service = LocalInstall()
+    @AppStorage("theme") var theme = 0
+    @AppStorage("game") var game = false
+    @AppStorage("files") var files = false
+    @Environment(\.accessibilityReduceMotion) var reduce
+    @State private var bytes: Int64 = 0
     private let fm = FileManager.default
 
     var body: some View {
@@ -31,7 +41,7 @@ struct Home: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 22) {
                         Label("TezSign", systemImage: "bolt.fill")
-                            .font(.largeTitle.bold()).foregroundStyle(.white, .blue)
+                            .font(.largeTitle.bold()).foregroundStyle(.primary, .blue)
                         HStack {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Sertifikat").foregroundStyle(.white.opacity(0.8))
@@ -41,15 +51,18 @@ struct Home: View {
                             }
                             Spacer()
                             Image(systemName: cert.isEmpty ? "shield" : "checkmark.shield.fill")
-                                .font(.system(size: 66)).foregroundStyle(.white, .blue)
+                                .symbolEffect(.bounce, value: cert).font(.system(size: 66)).foregroundStyle(.primary, .blue)
                         }
-                        .padding(22).frame(minHeight: 160)
+                        .foregroundStyle(.white).padding(22).frame(minHeight: 160)
                         .background(LinearGradient(colors: [.blue, .indigo, .black], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
                         Button { pick("ipa") } label: {
                             Label("IPA import qilish", systemImage: "square.and.arrow.down")
                                 .frame(maxWidth: .infinity).padding(.vertical, 7)
                         }.buttonStyle(.borderedProminent).controlSize(.large)
                         Text("Ilovalar").font(.title2.bold())
+                        if let installFile, fm.fileExists(atPath: installFile.path) {
+                            Button { showingInstall = true } label: { Label("Install · " + installFile.lastPathComponent, systemImage: "arrow.down.app.fill") }
+                        }
                         if let job {
                             Label(job.ipa.lastPathComponent, systemImage: "app.fill").font(.headline)
                             Options(job: Binding(get: { self.job ?? job }, set: { self.job = $0 }),
@@ -62,25 +75,23 @@ struct Home: View {
                                 description: Text("Imzolash sozlamalari shu yerda ochiladi."))
                         }
                     }.padding(20)
-                }.background(Color(white: 0.045))
+                }.background(Color(uiColor: .systemGroupedBackground))
             }.tabItem { Label("Asosiy", systemImage: "house.fill") }.tag(0)
             NavigationStack {
-                List {
-                    ForEach(results, id: \.self) { file in
-                        ShareLink(item: file) { Label(file.lastPathComponent, systemImage: "square.and.arrow.up") }
-                    }.onDelete { offsets in
-                        do {
-                            for index in offsets { try fm.removeItem(at: results[index]) }
-                        } catch { self.error = error.localizedDescription }
-                        reload()
-                    }
-                }.overlay {
-                    if results.isEmpty { ContentUnavailableView("Fayllar yo‘q", systemImage: "folder") }
-                }.navigationTitle("Imzolangan IPA")
+                FileBrowser(folder: .documentsDirectory, choose: { url in
+                    kind = url.pathExtension.lowercased()
+                    if kind == "dylib" && job == nil { error = "Avval IPA tanlang"; return }
+                    tab = ["p12","mobileprovision"].contains(kind) ? 2 : 0
+                    receive(url)
+                }, install: { url in installFile = url; showingInstall = true },
+                add: { folder in destination = folder; pick("any") }, revision: revision)
             }.tabItem { Label("Fayllar", systemImage: "folder") }.tag(1)
             NavigationStack {
                 Form {
-                    Section("Sertifikat") {
+                    Section {
+                        NavigationLink("Sertifikat boshqaruvi") {
+                            Form {
+                            Section("Sertifikat") {
                         if !cert.isEmpty {
                             Text(cert)
                             Button("Sertifikatni o‘chirish", role: .destructive) {
@@ -104,7 +115,27 @@ struct Home: View {
                     }
                     Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol imzolash vaqtida tekshiriladi.")
                         .font(.footnote).foregroundStyle(.secondary)
-                }.navigationTitle("Sozlamalar")
+                            }.navigationTitle("Sertifikat")
+                        }
+                        NavigationLink("Imzolash sozlamalari") {
+                            Form {
+                                Toggle("Game Mode", isOn: $game)
+                                Toggle("Files’da ko‘rsatish", isOn: $files)
+                                Text("Keyingi import uchun standart qiymatlar.")
+                            }.navigationTitle("Imzolash")
+                        }
+                        Button("Resurs import qilish") { destination = .documentsDirectory; pick("any") }
+                    }
+                    Section {
+                        Picker("Mavzu", selection: $theme) {
+                            Text("Premium Dark").tag(0)
+                            Text("Yorug‘").tag(1)
+                            Text("Tizim").tag(2)
+                        }
+                        LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                        Text("TezSign 1.1").foregroundStyle(.secondary)
+                    }
+                }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)
         }
         .disabled(busy)
@@ -116,8 +147,25 @@ struct Home: View {
             do { cert = try Credentials.read()?.name ?? "" }
             catch { self.error = error.localizedDescription }
         }
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { result in
-            do { receive(try result.get()) } catch { self.error = error.localizedDescription }
+        .preferredColorScheme(theme == 0 ? .dark : theme == 1 ? .light : nil)
+        .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
+        .animation(reduce ? nil : .easeInOut(duration: 0.22), value: busy)
+        .sensoryFeedback(.success, trigger: showingInstall)
+        .sheet(isPresented: $picking) {
+            ImportPanel { url in
+                picking = false
+                if let url { receive(url, imported: true) }
+            }
+        }
+        .sheet(isPresented: $showingInstall) {
+            if let installFile { InstallPanel(file: installFile, service: service, identity: $identity) }
+        }
+        .onOpenURL { url in
+            guard url.isFileURL, !busy else { return }
+            kind = url.pathExtension.lowercased()
+            guard ["ipa","mobileprovision","p12","dylib"].contains(kind) else { return }
+            tab = ["mobileprovision","p12"].contains(kind) ? 2 : 0
+            receive(url)
         }
         .alert("TezSign", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
             Button("Yopish") { error = "" }
@@ -133,10 +181,13 @@ struct Home: View {
     }
 
     private func reload() {
-        do {
-            results = try fm.contentsOfDirectory(at: .documentsDirectory, includingPropertiesForKeys: nil)
-                .filter { $0.pathExtension == "ipa" }
-        } catch { self.error = error.localizedDescription }
+        revision += 1
+        let urls = fm.enumerator(at: .documentsDirectory, includingPropertiesForKeys: [.fileSizeKey])
+        var total: Int64 = 0
+        while let item = urls?.nextObject() as? URL {
+            total += Int64((try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+        bytes = total
     }
 
     private func pick(_ type: String) {
@@ -144,9 +195,9 @@ struct Home: View {
         picking = true
     }
 
-    private func receive(_ source: URL) {
+    private func receive(_ source: URL, imported: Bool = false) {
         let type = kind
-        guard source.pathExtension.lowercased() == type else {
+        guard type == "any" || source.pathExtension.lowercased() == type else {
             error = ".\(type) faylni tanlang"
             return
         }
@@ -154,24 +205,29 @@ struct Home: View {
         Task { @MainActor in
             defer { busy = false }
             do {
+                let folder = destination
                 let local = try await Task.detached { () throws -> URL in
                     let scoped = source.startAccessingSecurityScopedResource()
                     defer { if scoped { source.stopAccessingSecurityScopedResource() } }
                     let manager = FileManager.default
-                    let dir = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    let dir = type == "any" ? folder : manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                    guard (try source.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else { throw Problem("Fayl tanlang") }
+                    if type == "any" && ["p12","mobileprovision"].contains(source.pathExtension.lowercased()) { throw Problem("Sertifikatni Sozlamalar orqali tanlang") }
                     try manager.createDirectory(at: dir, withIntermediateDirectories: true,
                                                 attributes: [.protectionKey: FileProtectionType.complete])
                     let url = dir.appendingPathComponent(source.lastPathComponent)
                     try manager.copyItem(at: source, to: url)
+                    if imported && source.path.hasPrefix(manager.temporaryDirectory.path + "/") { try? manager.removeItem(at: source) }
                     return url
                 }.value
                 switch type {
+                case "any": tab = 1; reload()
                 case "ipa":
                     if let old = job {
                         try? fm.removeItem(at: old.ipa)
                         if let lib = old.library { try? fm.removeItem(at: lib) }
                     }
-                    job = Job(ipa: local)
+                    job = Job(ipa: local, files: files, game: game)
                 case "dylib":
                     if let old = job?.library { try? fm.removeItem(at: old) }
                     job?.library = local
@@ -192,7 +248,8 @@ struct Home: View {
         Task { @MainActor in
             defer { busy = false }
             do {
-                _ = try await Task.detached { try request.run() }.value
+                installFile = try await Task.detached { try request.run() }.value
+                showingInstall = true
                 reload()
                 tab = 1
             } catch { self.error = error.localizedDescription }
@@ -227,6 +284,6 @@ struct Options: View {
                     Text("Faqat o‘zingizga tegishli ilova va ishonchli kutubxonani tanlang.").font(.caption).foregroundStyle(.secondary)
                 }.padding(.top)
             }
-        }.padding().background(Color(white: 0.105), in: RoundedRectangle(cornerRadius: 18))
+        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
 }
