@@ -23,7 +23,7 @@ struct Dashboard: View {
                     Spacer()
                     Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
-                            .frame(width: 38,height: 38).background(.quaternary,in: Circle())
+                            .frame(width: 44,height: 44).background(.quaternary,in: Circle())
                     }.foregroundStyle(.primary).accessibilityLabel("Qidirish")
                 }
                 ImportBanner(add:add)
@@ -127,7 +127,7 @@ struct AppEditor: View {
                     .transition(reduceMotion ? .opacity : .scale(scale:0.77,anchor:.bottomLeading).combined(with:.opacity))
             }
         }
-        .animation(reduceMotion ? nil : .spring(duration:0.35,bounce:0.16),value:showOptions)
+        .animation(reduceMotion ? .easeOut(duration:0.15) : .spring(response:0.35,dampingFraction:1),value:showOptions)
         .sensoryFeedback(.selection,trigger:showOptions)
         .safeAreaInset(edge:.bottom) {
             HStack {

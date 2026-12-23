@@ -62,6 +62,7 @@ struct Intro: View {
 }
 
 struct Dock: View {
+    @Environment(\.accessibilityReduceTransparency) private var solid
     @Namespace private var slide
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Binding var selection:Int
@@ -88,9 +89,9 @@ struct Dock: View {
                             }.contentShape(Capsule())
                     }.buttonStyle(SpringPress()).accessibilityAddTraits(on ? .isSelected : [])
                 }
-            }.animation(reduce ? nil : .spring(duration:0.39,bounce:0.21),value:selection)
+            }.animation(reduce ? nil : .spring(response:0.35,dampingFraction:1),value:selection)
             .sensoryFeedback(.selection,trigger:selection)
-            .padding(5).background(.regularMaterial,in:Capsule()).overlay(Capsule().stroke(.white.opacity(0.16)))
+            .padding(5).background(solid ? AnyShapeStyle(Color.panel) : AnyShapeStyle(.regularMaterial),in:Capsule()).overlay(Capsule().stroke(.white.opacity(0.16)))
         }.padding(.horizontal,12).padding(.bottom,3)
     }
 }

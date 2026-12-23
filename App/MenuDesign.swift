@@ -2,26 +2,22 @@ import SwiftUI
 
 struct GlyphTile: View {
     let icon:String
-    let hue:Color
     var body: some View {
         Image(systemName:icon)
-            .font(.system(size:18,weight:.semibold))
-            .foregroundStyle(.white)
+            .font(.title3.weight(.medium))
+            .foregroundStyle(.tint)
             .frame(width:38,height:38)
-            .background(hue.gradient,in:RoundedRectangle(cornerRadius:12))
-            .overlay(RoundedRectangle(cornerRadius:12).stroke(.white.opacity(0.22)))
-            .shadow(color:hue.opacity(0.24),radius:6,y:3)
             .accessibilityHidden(true)
     }
     static func file(_ url: URL) -> Self {
-        if url.hasDirectoryPath { return Self(icon:"folder.fill",hue:.blue) }
+        if url.hasDirectoryPath { return Self(icon:"folder.fill") }
         switch url.pathExtension.lowercased() {
-        case "ipa","tipa": return Self(icon:"shippingbox.fill",hue:.coral)
-        case "p12": return Self(icon:"key.fill",hue:.orange)
-        case "mobileprovision": return Self(icon:"checkmark.seal.fill",hue:.green)
-        case "dylib": return Self(icon:"puzzlepiece.fill",hue:.purple)
-        case "zip": return Self(icon:"doc.zipper",hue:.indigo)
-        default: return Self(icon:"doc.fill",hue:.gray)
+        case "ipa","tipa": return Self(icon:"shippingbox.fill")
+        case "p12": return Self(icon:"key.fill")
+        case "mobileprovision": return Self(icon:"checkmark.seal.fill")
+        case "dylib": return Self(icon:"puzzlepiece.fill")
+        case "zip": return Self(icon:"doc.zipper")
+        default: return Self(icon:"doc.fill")
         }
     }
 }
@@ -30,13 +26,12 @@ struct MenuLine: View {
     let title:String
     let note:String
     let icon:String
-    let hue:Color
-    init(_ title:String,_ note:String,_ icon:String,_ hue:Color) {
-        self.title=title; self.note=note; self.icon=icon; self.hue=hue
+    init(_ title:String,_ note:String,_ icon:String) {
+        self.title=title; self.note=note; self.icon=icon
     }
     var body: some View {
         HStack(spacing:13) {
-            GlyphTile(icon:icon,hue:hue)
+            GlyphTile(icon:icon)
             VStack(alignment:.leading,spacing:3) {
                 Text(title).font(.body.weight(.semibold)).foregroundStyle(.white)
                 if !note.isEmpty { Text(note).font(.caption).foregroundStyle(.white.opacity(0.64)) }
@@ -57,27 +52,6 @@ struct MenuBlock<Content: View>: View {
                 .background(Color.panel,in:RoundedRectangle(cornerRadius:23))
                 .overlay(RoundedRectangle(cornerRadius:23).stroke(.white.opacity(0.08)))
         }
-    }
-}
-
-struct MenuShortcut: View {
-    let title:String
-    let subtitle:String
-    let icon:String
-    let hue:Color
-    var body: some View {
-        VStack(alignment:.leading,spacing:5) {
-            HStack {
-                Image(systemName:icon).font(.title2.bold()).foregroundStyle(hue)
-                Spacer()
-                Image(systemName:"arrow.up.right").font(.caption.bold()).foregroundStyle(.secondary)
-            }.padding(.bottom,9)
-            Text(title).font(.headline.bold())
-            Text(subtitle).font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-        }.padding(15).frame(maxWidth:.infinity,alignment:.leading)
-            .background(LinearGradient(colors:[hue.opacity(0.27),Color.panel],startPoint:.topLeading,endPoint:.bottomTrailing),in:RoundedRectangle(cornerRadius:22))
-            .overlay(RoundedRectangle(cornerRadius:22).stroke(hue.opacity(0.26)))
-            .foregroundStyle(.white).multilineTextAlignment(.leading)
     }
 }
 

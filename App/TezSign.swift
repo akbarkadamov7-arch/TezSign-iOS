@@ -75,10 +75,11 @@ struct Home: View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing:21) {
-                        HStack(spacing:12) {
+                        MenuBlock(title:"Asosiy") {
                             NavigationLink { Look() } label: {
-                                MenuShortcut(title:"Mavzu",subtitle:"Rang va shrift",icon:"paintpalette.fill",hue:.coral)
+                                MenuLine("Mavzu","Rang va shrift","paintpalette")
                             }
+                            Divider().padding(.leading,51)
                             NavigationLink {
                             Form {
                             Section("Sertifikat") {
@@ -116,12 +117,11 @@ struct Home: View {
                         .font(.footnote).foregroundStyle(.secondary)
                             }.navigationTitle("Sertifikat")
                             } label: {
-                                MenuShortcut(title:"Sertifikat",subtitle:cert.isEmpty ? "P12 qo‘shish" : cert,icon:"checkmark.seal.fill",hue:.mint)
+                                MenuLine("Sertifikat",cert.isEmpty ? "P12 qo‘shish" : cert,"checkmark.seal")
                             }
-                        }
-                        MenuBlock(title:"Imzolash") {
+                            Divider().padding(.leading,51)
                             NavigationLink { DefaultConfig() } label: {
-                                MenuLine("Imzolash sozlamalari","Eksport, siqish va ruxsatlar","slider.horizontal.3",.coral)
+                                MenuLine("Imzolash sozlamalari","Eksport, siqish va ruxsatlar","slider.horizontal.3")
                             }
                             Divider().padding(.leading,51)
                             NavigationLink {
@@ -129,25 +129,25 @@ struct Home: View {
                                     Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
                                     Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
                                 }.navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
-                            } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.and.arrow.forward",.indigo) }
+                            } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.and.arrow.forward") }
                             Divider().padding(.leading,51)
-                            NavigationLink { ActivityLog() } label: { MenuLine("Imzolash jurnali","","clock.arrow.circlepath",.orange) }
+                            NavigationLink { ActivityLog() } label: { MenuLine("Imzolash jurnali","","clock.arrow.circlepath") }
                         }
                         MenuBlock(title:"Fayllar") {
                             NavigationLink { FilePreferences() } label: {
-                                MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder.fill",.blue)
+                                MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder.fill")
                             }
                             Divider().padding(.leading,51)
-                            Button { downloading = true } label: { MenuLine("IPA yuklab olish","","arrow.down.circle.fill",.teal) }
+                            Button { downloading = true } label: { MenuLine("IPA yuklab olish","","arrow.down.circle.fill") }
                             Divider().padding(.leading,51)
-                            Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down.fill",.purple) }
+                            Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down.fill") }
                         }
                         MenuBlock(title:"TezSign") {
-                            NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield.fill",.gray) }
+                            NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield.fill") }
                             Divider().padding(.leading,51)
-                            Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag.fill",.pink) }
+                            Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag.fill") }
                         }
-                        Text("TezSign 2.0").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.1").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(SpringPress()).padding(17)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
