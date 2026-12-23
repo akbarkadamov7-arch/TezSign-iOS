@@ -5,6 +5,17 @@ import ZIPFoundation
 final class SignMeter: @unchecked Sendable {
     private let lock = NSLock()
     private var stage = "Tayyorlanmoqda"
+    private var lines:[String] = []
+    var log:String {
+        lock.lock()
+        defer { lock.unlock() }
+        return lines.joined(separator:"\n")
+    }
+    func note(_ text:String) {
+        lock.lock()
+        defer { lock.unlock() }
+        lines.append(text)
+    }
     private var base = 0.0
     private var weight = 0.0
     private var child: Progress?
@@ -12,6 +23,7 @@ final class SignMeter: @unchecked Sendable {
     func mark(_ text: String, _ value: Double, _ span: Double = 0, _ progress: Progress? = nil) {
         lock.lock()
         defer { lock.unlock() }
+        if stage != text { lines.append("\(Int(value))%  " + text) }
         stage = text
         base = value
         weight = span
@@ -93,7 +105,7 @@ func explain(_ error: Error) -> String {
 
 extension Credentials {
     // These metadata checks are for diagnostics. iOS validates the actual signature and trust.
-    func inspect(bundle: String? = nil) throws {
+    @discardableResult func inspect() throws -> CertificateInfo {
         var result: CFArray?
         let options = [kSecImportExportPassphrase as String:password] as CFDictionary
         let status = SecPKCS12Import(key as CFData,options,&result)
@@ -116,11 +128,14 @@ extension Credentials {
         guard certs.contains(SecCertificateCopyData(cert) as Data) else {
             throw Problem("P12 sertifikati ushbu profilga kiritilmagan. Shu sertifikatga mos profilni tanlang.")
         }
-        if let bundle, let ent = fields["Entitlements"] as? [String:Any],
-           let appID = ent["application-identifier"] as? String, let dot = appID.firstIndex(of: ".") {
-            let pattern = String(appID[appID.index(after:dot)...])
-            let match = pattern.hasSuffix("*") ? bundle.hasPrefix(String(pattern.dropLast())) : bundle == pattern
-            if !match { throw Problem("Bundle ID \(bundle) profilga mos emas. Profil \(pattern) uchun berilgan.") }
-        }
+        let ent = fields["Entitlements"] as? [String:Any]
+        let devices = fields["ProvisionedDevices"] as? [String] ?? []
+        let all = fields["ProvisionsAllDevices"] as? Bool == true
+        let dev = ent?["get-task-allow"] as? Bool == true
+        let type = all ? "Enterprise" : dev ? "Development" : devices.isEmpty ? "App Store" : "Ad Hoc"
+        return CertificateInfo(subject:(SecCertificateCopySubjectSummary(cert) as String?) ?? name,
+            expiry:expiry,team:fields["TeamName"] as? String ?? "—",
+            teamID:(fields["TeamIdentifier"] as? [String])?.first ?? "—",
+            type:type,devices:devices,intendedID:ent?["application-identifier"] as? String ?? "—")
     }
 }

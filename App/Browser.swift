@@ -14,6 +14,9 @@ struct ImportPanel: UIViewControllerRepresentable {
         var types = tagged.filter { type in
             ![UTType.data, .content, .archive, .item, .zip, .executable].contains(type)
         }
+        if kind == "ipa" {
+            types += UTType.types(tag:"tipa",tagClass:.filenameExtension,conformingTo:.data)
+        }
         if kind == "p12" { types.append(.pkcs12) }
         if let own = UTType("uz.akbar.tezsign." + kind) { types.append(own) }
         if types.isEmpty, let standard = UTType(filenameExtension: kind) { types.append(standard) }
@@ -45,6 +48,7 @@ struct InstallPanel: View {
         NavigationStack {
             Form {
                 Section("IPA") {
+                    InstallSummary(file:file,service:service)
                     Text(file.lastPathComponent)
                     ShareLink(item: file) { Label("Ulashish", systemImage: "square.and.arrow.up") }
                 }
@@ -86,6 +90,7 @@ struct FileBrowser: View {
     @State private var selected = Set<URL>()
     @State private var editing = false
     @State private var confirm = false
+    @AppStorage("directApp17") var directApp = true
     @AppStorage("order") private var order = 1
     private let fm = FileManager.default
     private func refresh() {
@@ -117,11 +122,13 @@ struct FileBrowser: View {
             ForEach(list.filter { query.isEmpty || $0.lastPathComponent.localizedCaseInsensitiveContains(query) }, id: \.self) { u in
                 if editing {
                     Button { if selected.contains(u) { selected.remove(u) } else { selected.insert(u) } } label: { row(u) }
+                } else if u.hasDirectoryPath && u.pathExtension == "app" && !directApp {
+                    DisclosureGroup { NavigationLink("Papka ichiga kirish") { FileBrowser(folder:u,choose:choose,install:install,add:add,revision:revision) } } label: { row(u) }
                 } else if u.hasDirectoryPath {
                     NavigationLink { FileBrowser(folder: u, choose: choose, install: install, add: add, revision: revision) } label: { row(u) }
                 } else {
                     Menu {
-                        if u.pathExtension.lowercased() == "ipa" {
+                        if ["ipa","tipa"].contains(u.pathExtension.lowercased()) {
                             Button("Imzolash") { choose(u) }
                             Button("Install") { install(u) }
                         } else if ["dylib","p12","mobileprovision"].contains(u.pathExtension.lowercased()) {

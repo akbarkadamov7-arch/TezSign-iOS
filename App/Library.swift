@@ -12,6 +12,9 @@ struct StoredApp: Codable, Identifiable, Hashable {
     var title: String
     var bundle: String
     var artwork: Data?
+    var settings: ProjectSettings?
+    var importedFormat: String?
+    var pluginName:String?
 
     static var root: URL { URL.applicationSupportDirectory.appendingPathComponent("LibraryIPA") }
     var directory: URL { Self.root.appendingPathComponent(id.uuidString) }
@@ -56,7 +59,7 @@ struct StoredApp: Codable, Identifiable, Hashable {
         }
     }
 
-    static func store(_ source: URL) throws -> Self {
+    static func inspectPackage(_ source: URL) throws -> (Self,Bool) {
         let archive = try Archive(url: source, accessMode: .read)
         let entries = archive.filter { entry in
             let p = entry.path.components(separatedBy: "/")
@@ -97,8 +100,15 @@ struct StoredApp: Codable, Identifiable, Hashable {
             if let png = try? Self.png(contents(entry),pixels: 180) { icon = png; break }
         }
         let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        let item = Self(id: UUID(),originalTitle: name,originalID: bid,version: version,size: Int64(size),
+        var item = Self(id: UUID(),originalTitle: name,originalID: bid,version: version,size: Int64(size),
                         originalIcon: icon,title: name,bundle: bid)
+        item.importedFormat = source.pathExtension.lowercased()
+        let folder = String(plist.path.dropLast("Info.plist".count))
+        let resources = archive[folder + "_CodeSignature/CodeResources"] != nil
+        return (item,resources)
+    }
+    static func store(_ source:URL) throws -> Self {
+        let item = try inspectPackage(source).0
         let fm = FileManager.default
         try fm.createDirectory(at: item.directory,withIntermediateDirectories: true)
         do {

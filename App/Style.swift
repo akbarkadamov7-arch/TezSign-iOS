@@ -81,10 +81,6 @@ struct Dock: View {
                     }.accessibilityAddTraits(on ? .isSelected : [])
                 }
             }.padding(4).background(.regularMaterial,in:Capsule()).overlay(Capsule().stroke(.white.opacity(0.16)))
-            Link(destination:URL(string:"https://tezstore.uz")!) {
-                Image(systemName:"safari.fill").font(.title2).foregroundStyle(.white).frame(width:57,height:57)
-                    .background(.regularMaterial,in:Circle()).overlay(Circle().stroke(.white.opacity(0.16)))
-            }.accessibilityLabel("Tezstore saytini ochish")
         }.padding(.horizontal,12).padding(.bottom,3)
     }
 }
@@ -168,33 +164,6 @@ struct Look: View {
     }
 }
 
-struct ProjectConfig: View {
-    @Binding var job:Job
-    @Environment(\.dismiss) var dismiss
-    func chip(_ text:String,_ symbol:String,_ on:Binding<Bool>) -> some View {
-        Button { on.wrappedValue.toggle() } label: {
-            Label(text,systemImage:symbol).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.75)
-                .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(.white)
-                .background(on.wrappedValue ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.09)),in:RoundedRectangle(cornerRadius:13))
-        }
-    }
-    var body: some View {
-        VStack(alignment:.leading,spacing:16) {
-            HStack { Text("Loyiha sozlamalari").font(.title3.bold()); Spacer(); Button("Tayyor") { dismiss() } }
-            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10) {
-                chip("Files ruxsati","folder", $job.files)
-                chip("Game Mode","gamecontroller",$job.game)
-                chip("URL’larni olib tashlash","link",$job.removeURLs)
-                chip("IPA’ni siqish","archivebox",$job.compress)
-            }
-            Divider()
-            Toggle("O‘rnatish oynasini ochish",isOn:$job.showInstall)
-            Text("URL sxemalari olib tashlansa, ilovaga havola orqali kirish ishlamasligi mumkin.").font(.footnote).foregroundStyle(.secondary)
-            Spacer()
-        }.padding(20).presentationDetents([.medium,.large]).presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
-    }
-}
-
 struct SignedApps:View {
     let revision:Int
     let install:(URL)->Void
@@ -211,10 +180,11 @@ struct SignedApps:View {
             }.padding(.vertical,6)
         }.overlay { if entries.isEmpty { ContentUnavailableView("IPA topilmadi",systemImage:"tray",description:Text(issue.isEmpty ? "Imzolangan fayllar shu yerda ko‘rinadi." : issue)) } }
         .navigationTitle("Ilovalar")
+        .toolbar { NavigationLink("Jurnal") { ActivityLog() } }
         .task(id:revision) {
             do {
                 entries = try FileManager.default.contentsOfDirectory(at:.documentsDirectory,includingPropertiesForKeys:nil)
-                    .filter { $0.pathExtension.lowercased() == "ipa" && $0.lastPathComponent.hasPrefix("TezSign-") }
+                    .filter { ["ipa","tipa"].contains($0.pathExtension.lowercased()) && $0.lastPathComponent.hasPrefix("TezSign-") }
                     .sorted { $0.lastPathComponent < $1.lastPathComponent }
             } catch { issue = explain(error) }
         }

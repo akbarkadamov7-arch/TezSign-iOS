@@ -50,20 +50,23 @@ struct Job {
     let ipa: URL
     var title = ""
     var identifier = ""
-    var files = false
-    var game = false
     var library: URL?
     var artwork: Data?
-    var compress = false
-    var removeURLs = false
-    var showInstall = true
+    var config = ProjectSettings.defaults
+    var sourceFormat = "ipa"
+    var restoredIcon:Data?
+    var displayTitle = ""
+    var extensionName:String {
+        config.format == 2 || (config.format == 0 && sourceFormat == "tipa") ? "tipa" : "ipa"
+    }
 
     func run(meter: SignMeter) throws -> URL {
         meter.mark("Sertifikat va profil tekshirilmoqda",1)
         guard let credentials = try Credentials.read() else {
             throw Problem("Sozlamalarda sertifikat qo‘shing")
         }
-        try credentials.inspect(bundle: identifier.isEmpty ? nil : identifier)
+        let details = try credentials.inspect()
+        meter.note(details.subject + " · " + details.teamID)
         meter.mark("IPA tekshirilmoqda",5)
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -119,18 +122,22 @@ struct Job {
         guard fm.isExecutableFile(atPath: exe.path) || fm.fileExists(atPath: exe.path) else {
             throw Problem("Ilova fayli topilmadi")
         }
-        if identifier.isEmpty {
-            guard let bid = info["CFBundleIdentifier"] as? String else { throw Problem("Bundle ID topilmadi.") }
-            try credentials.inspect(bundle: bid)
-        }
+        let requestedID = identifier.isEmpty ? (info["CFBundleIdentifier"] as? String ?? "") : identifier
+        guard !requestedID.isEmpty else { throw Problem("Bundle ID topilmadi.") }
+        meter.note("Bundle ID · " + requestedID)
+        try config.apply(&info,app:app)
         meter.mark("Ilova sozlanmoqda",46)
-        if files {
+        if config.files {
             info["UIFileSharingEnabled"] = true
             info["LSSupportsOpeningDocumentsInPlace"] = true
         }
-        if removeURLs { info.removeValue(forKey:"CFBundleURLTypes") }
-        if game { info["GCSupportsGameMode"] = true }
-        if let artwork { try StoredApp.applyIcon(artwork, app: app, info: &info) }
+        if config.removeURLs { info.removeValue(forKey:"CFBundleURLTypes") }
+        if config.game { info["GCSupportsGameMode"] = true }
+        if let icon = artwork ?? (config.repairIcon ? restoredIcon : nil) {
+            try StoredApp.applyIcon(icon,app:app,info:&info)
+        } else if config.repairIcon {
+            throw Problem("IPA ichidan rasm topilmadi. Logoni qo‘lda tanlang.")
+        }
         try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0).write(to: url)
         if let library {
             meter.mark("Dylib ulanmoqda",49)
@@ -159,15 +166,24 @@ struct Job {
         let temp = root.appendingPathComponent("signed.ipa")
         let packing = Progress(totalUnitCount: 0)
         meter.mark("Imzolangan IPA yig‘ilmoqda",74,24,packing)
-        try fm.zipItem(at: payload, to: temp, shouldKeepParent: true,compressionMethod: compress ? .deflate : .none,progress: packing)
+        try config.pack(payload,to:temp,progress:packing)
         meter.mark("Natija tekshirilmoqda",98)
         let output = try Archive(url: temp,accessMode: .read)
         let base = "Payload/" + app.lastPathComponent + "/"
         guard output[base + "Info.plist"] != nil, output[base + binary] != nil,
               output[base + "embedded.mobileprovision"] != nil, output[base + "_CodeSignature/CodeResources"] != nil
         else { throw Problem("Yig‘ilgan IPA ichida imzo yoki profil topilmadi. Boshqa IPA bilan sinang.") }
-        let result = URL.documentsDirectory.appendingPathComponent("TezSign-\(UUID().uuidString.prefix(8)).ipa")
+        guard let entry = output[base + "Info.plist"], entry.uncompressedSize < 8388608 else { throw Problem("Natija Info.plist topilmadi.") }
+        var data = Data()
+        let checksum = try output.extract(entry) { data.append($0) }
+        guard checksum == entry.checksum,
+              let finalInfo = try PropertyListSerialization.propertyList(from:data,format:nil) as? [String:Any],
+              finalInfo["CFBundleIdentifier"] as? String == requestedID else { throw Problem("Natijadagi Bundle ID so‘ralgan qiymatdan farq qiladi.") }
+        let safeName = String(displayTitle.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }.prefix(36))
+        let suffix = config.suffix ? "-signed" : ""
+        let result = URL.documentsDirectory.appendingPathComponent("TezSign-\(safeName)-\(UUID().uuidString.prefix(6))\(suffix).\(extensionName)")
         try fm.moveItem(at: temp, to: result)
+        meter.note(result.lastPathComponent)
         meter.mark("Imzolandi",100)
         return result
     }

@@ -118,12 +118,14 @@ struct AppEditor: View {
                 if changing { ProgressView() }
                 if !imageError.isEmpty { Text(imageError).foregroundStyle(.orange) }
                 Text("Ilova ma’lumotlari").font(.headline).frame(maxWidth: .infinity,alignment: .leading)
+                ConfigChoices(config:$job.config).card()
                 Options(job: $job,pick: pick)
                 HStack {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(.tint)
                     Text(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert)
                     Spacer()
                 }.padding().background(Color.panel.opacity(0.91),in: RoundedRectangle(cornerRadius: 16))
+                Text("Bundle ID o‘zgartirilmay imzoga uzatiladi. Profil bilan mos kelmasa, iOS o‘rnatishni rad qilishi mumkin.").font(.caption).foregroundStyle(.secondary)
                 Label("Fayllar iPhone’da qoladi",systemImage: "lock").font(.footnote).foregroundStyle(.secondary)
                 Button("Kutubxonadan o‘chirish",role: .destructive) { confirm = true }
             }.padding(18)
@@ -136,14 +138,15 @@ struct AppEditor: View {
                         var request = job
                         if request.title == app.originalTitle { request.title = "" }
                         if request.identifier == app.originalID { request.identifier = "" }
+                        request.displayTitle = job.title
                         sign(request)
                     }
                 } label: {
-                    Label(job.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "hammer.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
+                    Label(job.config.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "hammer.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
                 }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing)
             }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
         }
-        .sheet(isPresented:$showOptions) { ProjectConfig(job:$job) }
+        .sheet(isPresented:$showOptions) { ConfigPanel(config:$job.config) }
         .navigationTitle("Loyiha tafsilotlari").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Saqlash") { if save(job) { dismiss() } }.disabled(changing) }
         .confirmationDialog("Asl IPA ham o‘chiriladi", isPresented: $confirm,titleVisibility: .visible) {

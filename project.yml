@@ -23,15 +23,15 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        MARKETING_VERSION: "1.6"
-        CURRENT_PROJECT_VERSION: "7"
+        MARKETING_VERSION: "1.7"
+        CURRENT_PROJECT_VERSION: "8"
         INFOPLIST_KEY_UIFileSharingEnabled: YES
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
     info:
       path: App/Info.plist
       properties:
-        CFBundleShortVersionString: "1.6"
-        CFBundleVersion: "7"
+        CFBundleShortVersionString: "1.7"
+        CFBundleVersion: "8"
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
@@ -39,7 +39,7 @@ targets:
           - CFBundleTypeName: TezSign Import
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
-            LSItemContentTypes: [com.apple.itunes.ipa, com.apple.pkcs-12, com.apple.mobileprovision, uz.akbar.tezsign.ipa, uz.akbar.tezsign.p12, uz.akbar.tezsign.mobileprovision, uz.akbar.tezsign.dylib]
+            LSItemContentTypes: [com.apple.itunes.ipa, com.apple.pkcs-12, com.apple.mobileprovision, uz.akbar.tezsign.ipa, uz.akbar.tezsign.tipa, uz.akbar.tezsign.p12, uz.akbar.tezsign.mobileprovision, uz.akbar.tezsign.dylib]
         UTImportedTypeDeclarations:
 
           - UTTypeIdentifier: uz.akbar.tezsign.ipa
@@ -62,3 +62,8 @@ targets:
             UTTypeConformsTo: [public.data]
             UTTypeTagSpecification:
               public.filename-extension: [dylib]
+          - UTTypeIdentifier: uz.akbar.tezsign.tipa
+            UTTypeDescription: TezSign TIPA
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [tipa]

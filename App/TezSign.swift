@@ -38,11 +38,8 @@ struct Home: View {
 
     @StateObject private var service = LocalInstall()
     @AppStorage("snow") var snow = false
-    @AppStorage("compress16") var compress = false
-    @AppStorage("install16") var installDefault = true
-    @AppStorage("urls16") var urls = false
-    @AppStorage("game") var game = false
-    @AppStorage("files") var files = false
+    @AppStorage("lastLog17") var lastLog = ""
+    @State private var downloading = false
     @Environment(\.accessibilityReduceMotion) var reduce
     @State private var bytes: Int64 = 0
     private let fm = FileManager.default
@@ -88,6 +85,7 @@ struct Home: View {
                             }
                         }
                         if !cert.isEmpty {
+                            ProfileCard().id(cert)
                             Text(cert)
                             Button("Sertifikatni o‘chirish", role: .destructive) {
                                 if SecItemDelete(Credentials.query as CFDictionary) == errSecSuccess {
@@ -114,16 +112,10 @@ struct Home: View {
                         .font(.footnote).foregroundStyle(.secondary)
                             }.navigationTitle("Sertifikat")
                         }
-                        NavigationLink("Imzolash sozlamalari") {
-                            Form {
-                                Toggle("IPA’ni siqish",isOn:$compress)
-                                Toggle("Imzolangach o‘rnatish oynasini ochish",isOn:$installDefault)
-                                Toggle("URL sxemalarini olib tashlash",isOn:$urls)
-                                Toggle("Game Mode", isOn: $game)
-                                Toggle("Files’da ko‘rsatish", isOn: $files)
-                                Text("Keyingi import uchun standart qiymatlar.")
-                            }.navigationTitle("Imzolash")
-                        }
+                        NavigationLink("Imzolash sozlamalari") { DefaultConfig() }
+                        NavigationLink("Fayl menejeri") { FilePreferences() }
+                        NavigationLink("Imzolash jurnali") { ActivityLog() }
+                        Button("IPA yuklab olish") { downloading = true }
                         Button("Resurs import qilish") { destination = .documentsDirectory; pick("any") }
                     }
                     Section {
@@ -136,7 +128,7 @@ struct Home: View {
                         NavigationLink("Shartlar va maxfiylik") { Intro(review:true) }
                         Link("Tezstore ↗", destination:URL(string:"https://tezstore.uz")!)
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.6").foregroundStyle(.secondary)
+                        Text("TezSign 1.7").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }
@@ -158,6 +150,16 @@ struct Home: View {
         .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
         .animation(reduce ? nil : .easeInOut(duration: 0.22), value: busy)
         .sensoryFeedback(.success, trigger: showingInstall)
+        .sheet(isPresented:$downloading) {
+            DownloadView { url in
+                downloading = false
+                reload()
+                if UserDefaults.standard.bool(forKey:"autoImport17") {
+                    kind = "ipa"
+                    receive(url,download:true)
+                } else { tab = 1 }
+            }
+        }
         .sheet(item: $picking) { selection in
             ImportPanel(kind: selection.id) { url in
                 picking = nil
@@ -171,8 +173,9 @@ struct Home: View {
         .onOpenURL { url in
             guard url.isFileURL, !busy else { return }
             kind = url.pathExtension.lowercased()
-            guard ["ipa","mobileprovision","p12","dylib"].contains(kind) else { return }
+            guard ["ipa","tipa","mobileprovision","p12","dylib"].contains(kind) else { return }
             tab = ["mobileprovision","p12"].contains(kind) ? 2 : 0
+            if kind == "tipa" { kind = "ipa" }
             receive(url)
         }
         .alert("TezSign", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
@@ -203,9 +206,11 @@ struct Home: View {
         picking = SelectionKind(id: type)
     }
 
-    private func receive(_ source: URL, imported: Bool = false) {
-        let type = kind == "any" && source.pathExtension.lowercased() == "ipa" ? "ipa" : kind
-        guard type == "any" || source.pathExtension.lowercased() == type else {
+    private func receive(_ source: URL, imported: Bool = false,download:Bool = false) {
+        let ext = source.pathExtension.lowercased()
+        let isApp = ["ipa","tipa"].contains(ext)
+        let type = (kind == "any" || kind == "tipa") && isApp ? "ipa" : kind
+        guard type == "any" || ext == type || (type == "ipa" && isApp) else {
             error = ".\(type) faylni tanlang"
             return
         }
@@ -225,7 +230,7 @@ struct Home: View {
                                                 attributes: [.protectionKey: FileProtectionType.complete])
                     let url = dir.appendingPathComponent(source.lastPathComponent)
                     try manager.copyItem(at: source, to: url)
-                    if imported && source.path.hasPrefix(manager.temporaryDirectory.path + "/") { try? manager.removeItem(at: source) }
+                    if imported && !UserDefaults.standard.bool(forKey:"retainTemp17") && source.path.hasPrefix(manager.temporaryDirectory.path + "/") { try? manager.removeItem(at: source) }
                     return url
                 }.value
                 switch type {
@@ -233,11 +238,15 @@ struct Home: View {
                 case "ipa":
                     let saved = try await Task.detached { try StoredApp.store(local) }.value
                     items.insert(saved, at: 0)
+                    if download && UserDefaults.standard.bool(forKey:"deleteDownload17") {
+                        do { try fm.removeItem(at: source) } catch { self.error = "Import qilindi. Nusxani o‘chirib bo‘lmadi. " + explain(error) }
+                    }
                     tab = 0
                     openApp(saved)
                     reload()
                 case "dylib":
-                    if let old = job?.library { try? fm.removeItem(at: old) }
+                    guard job != nil else { try? fm.removeItem(at:local); throw Problem("Avval loyiha tanlang.") }
+                    if let old = job?.library, old.path.hasPrefix(fm.temporaryDirectory.path + "/") { try? fm.removeItem(at: old) }
                     job?.library = local
                 default:
                     defer { try? fm.removeItem(at: local) }
@@ -252,11 +261,16 @@ struct Home: View {
     }
 
     private func openApp(_ app: StoredApp) {
-        if let library = job?.library { try? fm.removeItem(at: library) }
-        job = Job(ipa: app.ipa, title: app.title, identifier: app.bundle, files: files, game: game, artwork: app.artwork)
-        job?.removeURLs = urls
-        job?.compress = compress
-        job?.showInstall = installDefault
+        if let library = job?.library, library.path.hasPrefix(fm.temporaryDirectory.path + "/") { try? fm.removeItem(at: library) }
+        var work = Job(ipa:app.ipa,title:app.title,identifier:app.bundle,artwork:app.artwork)
+        work.config = app.settings ?? .defaults
+        work.sourceFormat = app.importedFormat ?? "ipa"
+        work.displayTitle = app.title
+        work.restoredIcon = app.originalIcon
+        if let name = app.pluginName {
+            work.library = app.directory.appendingPathComponent("Plugins").appendingPathComponent(name)
+        }
+        job = work
         current = app
     }
 
@@ -280,8 +294,21 @@ struct Home: View {
         app.title = request.title
         app.bundle = request.identifier
         app.artwork = request.artwork
+        app.settings = request.config
         do {
+            if let plugin = request.library {
+                let dir = app.directory.appendingPathComponent("Plugins")
+                try fm.createDirectory(at:dir,withIntermediateDirectories:true)
+                let target = dir.appendingPathComponent(plugin.lastPathComponent)
+                if plugin != target {
+                    try Data(contentsOf:plugin,options:.mappedIfSafe).write(to:target,options:.atomic)
+                }
+                app.pluginName = plugin.lastPathComponent
+            } else { app.pluginName = nil }
             try app.persist()
+            if let old = items[index].pluginName, old != app.pluginName {
+                try? fm.removeItem(at:app.directory.appendingPathComponent("Plugins").appendingPathComponent(old))
+            }
             items[index] = app
             return true
         } catch { self.error = explain(error); return false }
@@ -303,10 +330,11 @@ struct Home: View {
                 installFile = try await Task.detached { try request.run(meter: tracker) }.value
                 try? await Task.sleep(for: .milliseconds(380))
                 current = nil
-                showingInstall = request.showInstall
+                lastLog = tracker.log
+                showingInstall = request.config.showInstall
                 reload()
                 tab = 3
-            } catch { self.error = tracker.snapshot.0 + "\n" + explain(error) }
+            } catch { self.error = tracker.snapshot.0 + "\n" + explain(error); lastLog = tracker.log + "\n" + self.error }
         }
     }
 }
@@ -322,18 +350,17 @@ struct Options: View {
             TextField("Bundle ID", text: $job.identifier)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Divider()
-            DisclosureGroup("Ulangan plaginlar") {
-                VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment:.leading,spacing:14) {
+                    Text("Ulangan plaginlar").font(.headline)
                     Button(action: pick) { Label("Dylib qo‘shish", systemImage: "plus.circle") }
                     if let lib = job.library {
                         Text(lib.lastPathComponent)
                         Button("Olib tashlash", role: .destructive) {
-                            try? FileManager.default.removeItem(at: lib)
+                            if lib.path.hasPrefix(FileManager.default.temporaryDirectory.path + "/") { try? FileManager.default.removeItem(at:lib) }
                             job.library = nil
                         }
                     }
                     Text("Faqat o‘zingizga tegishli ilova va ishonchli kutubxonani tanlang.").font(.caption).foregroundStyle(.secondary)
-                }.padding(.top)
             }
         }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
     }
