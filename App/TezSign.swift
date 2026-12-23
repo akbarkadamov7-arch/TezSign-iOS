@@ -20,6 +20,8 @@ struct Home: View {
     @State private var profileName = ""
     @State private var password = ""
     @State private var job: Job?
+    @State private var items: [StoredApp] = []
+    @State private var current: StoredApp?
     @State private var busy = false
     @State private var error = ""
     @State private var destination = URL.documentsDirectory
@@ -38,44 +40,13 @@ struct Home: View {
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        Label("TezSign", systemImage: "bolt.fill")
-                            .font(.largeTitle.bold()).foregroundStyle(.primary, .blue)
-                        HStack {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("Sertifikat").foregroundStyle(.white.opacity(0.8))
-                                Text(cert.isEmpty ? "Tanlanmagan" : cert).font(.title2.bold())
-                                Text(cert.isEmpty ? "Sozlamalarda qo‘shing" : "Keychain’da saqlangan")
-                                    .font(.footnote)
-                            }
-                            Spacer()
-                            Image(systemName: cert.isEmpty ? "shield" : "checkmark.shield.fill")
-                                .symbolEffect(.bounce, value: cert).font(.system(size: 66)).foregroundStyle(.primary, .blue)
-                        }
-                        .foregroundStyle(.white).padding(22).frame(minHeight: 160)
-                        .background(LinearGradient(colors: [.blue, .indigo, .black], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 26))
-                        Button { pick("ipa") } label: {
-                            Label("IPA import qilish", systemImage: "square.and.arrow.down")
-                                .frame(maxWidth: .infinity).padding(.vertical, 7)
-                        }.buttonStyle(.borderedProminent).controlSize(.large)
-                        Text("Ilovalar").font(.title2.bold())
-                        if let installFile, fm.fileExists(atPath: installFile.path) {
-                            Button { showingInstall = true } label: { Label("Install · " + installFile.lastPathComponent, systemImage: "arrow.down.app.fill") }
-                        }
+                Dashboard(items: items,cert: cert,add: { pick("ipa") },select: openApp,delete: erase)
+                    .navigationDestination(item: $current) { app in
                         if let job {
-                            Label(job.ipa.lastPathComponent, systemImage: "app.fill").font(.headline)
-                            Options(job: Binding(get: { self.job ?? job }, set: { self.job = $0 }),
-                                    pick: { pick("dylib") })
-                            Button { sign(job) } label: {
-                                Label("Imzolash", systemImage: "signature").frame(maxWidth: .infinity)
-                            }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty)
-                        } else {
-                            ContentUnavailableView("IPA tanlang", systemImage: "square.stack.3d.up",
-                                description: Text("Imzolash sozlamalari shu yerda ochiladi."))
+                            AppEditor(app: app,job: Binding(get: { self.job ?? job },set: { self.job = $0 }),
+                                      cert: cert,pick: { pick("dylib") },save: save,sign: sign,delete: { erase(app) })
                         }
-                    }.padding(20)
-                }.background(Color(uiColor: .systemGroupedBackground))
+                    }
             }.tabItem { Label("Asosiy", systemImage: "house.fill") }.tag(0)
             NavigationStack {
                 FileBrowser(folder: .documentsDirectory, choose: { url in
@@ -92,6 +63,12 @@ struct Home: View {
                         NavigationLink("Sertifikat boshqaruvi") {
                             Form {
                             Section("Sertifikat") {
+                        Link(destination: URL(string: "https://tezstore.uz")!) {
+                            VStack(alignment: .leading,spacing: 6) {
+                                Text("Sertifikatingiz yo‘qmi?").font(.subheadline).foregroundStyle(.primary)
+                                Label("tezstore.uz orqali sotib olish",systemImage: "arrow.up.right.square")
+                            }
+                        }
                         if !cert.isEmpty {
                             Text(cert)
                             Button("Sertifikatni o‘chirish", role: .destructive) {
@@ -133,7 +110,7 @@ struct Home: View {
                             Text("Tizim").tag(2)
                         }
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.1").foregroundStyle(.secondary)
+                        Text("TezSign 1.2").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)
@@ -144,7 +121,7 @@ struct Home: View {
         }
         .onAppear {
             reload()
-            do { cert = try Credentials.read()?.name ?? "" }
+            do { items = try StoredApp.load(); cert = try Credentials.read()?.name ?? "" }
             catch { self.error = error.localizedDescription }
         }
         .preferredColorScheme(theme == 0 ? .dark : theme == 1 ? .light : nil)
@@ -187,7 +164,7 @@ struct Home: View {
         while let item = urls?.nextObject() as? URL {
             total += Int64((try? item.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
         }
-        bytes = total
+        bytes = total + items.reduce(Int64(0)) { $0 + $1.size }
     }
 
     private func pick(_ type: String) {
@@ -196,7 +173,7 @@ struct Home: View {
     }
 
     private func receive(_ source: URL, imported: Bool = false) {
-        let type = kind
+        let type = kind == "any" && source.pathExtension.lowercased() == "ipa" ? "ipa" : kind
         guard type == "any" || source.pathExtension.lowercased() == type else {
             error = ".\(type) faylni tanlang"
             return
@@ -223,11 +200,11 @@ struct Home: View {
                 switch type {
                 case "any": tab = 1; reload()
                 case "ipa":
-                    if let old = job {
-                        try? fm.removeItem(at: old.ipa)
-                        if let lib = old.library { try? fm.removeItem(at: lib) }
-                    }
-                    job = Job(ipa: local, files: files, game: game)
+                    let saved = try await Task.detached { try StoredApp.store(local) }.value
+                    items.insert(saved, at: 0)
+                    tab = 0
+                    openApp(saved)
+                    reload()
                 case "dylib":
                     if let old = job?.library { try? fm.removeItem(at: old) }
                     job?.library = local
@@ -243,12 +220,46 @@ struct Home: View {
         }
     }
 
+    private func openApp(_ app: StoredApp) {
+        if let library = job?.library { try? fm.removeItem(at: library) }
+        job = Job(ipa: app.ipa, title: app.title, identifier: app.bundle, files: files, game: game, artwork: app.artwork)
+        current = app
+    }
+
+    private func erase(_ app: StoredApp) {
+        do {
+            try fm.removeItem(at: app.directory)
+            if job?.ipa == app.ipa { current = nil; job = nil }
+            items.removeAll { $0.id == app.id }
+            reload()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func save(_ request: Job) -> Bool {
+        guard let index = items.firstIndex(where: { $0.ipa == request.ipa }) else { return false }
+        guard !request.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              request.identifier.range(of: "^[a-zA-Z0-9-]+([.][a-zA-Z0-9-]+)*$",options: .regularExpression) != nil else {
+            error = "Nom va Bundle ID ni tekshiring"
+            return false
+        }
+        var app = items[index]
+        app.title = request.title
+        app.bundle = request.identifier
+        app.artwork = request.artwork
+        do {
+            try app.persist()
+            items[index] = app
+            return true
+        } catch { self.error = error.localizedDescription; return false }
+    }
+
     private func sign(_ request: Job) {
         busy = true
         Task { @MainActor in
             defer { busy = false }
             do {
                 installFile = try await Task.detached { try request.run() }.value
+                current = nil
                 showingInstall = true
                 reload()
                 tab = 1
@@ -262,9 +273,10 @@ struct Options: View {
     let pick: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            TextField("Yangi nom (ixtiyoriy)", text: $job.title)
+            LabeledContent("Nomi") { TextField("Nomi", text: $job.title).multilineTextAlignment(.trailing) }
             Divider()
-            TextField("Bundle ID (ixtiyoriy)", text: $job.identifier)
+            Text("Bundle ID").font(.caption).foregroundStyle(.secondary)
+            TextField("Bundle ID", text: $job.identifier)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Divider()
             DisclosureGroup("Qo‘shimcha funksiyalar") {

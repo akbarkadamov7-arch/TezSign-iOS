@@ -53,6 +53,7 @@ struct Job {
     var files = false
     var game = false
     var library: URL?
+    var artwork: Data?
 
     func run() throws -> URL {
         guard let credentials = try Credentials.read() else {
@@ -103,6 +104,7 @@ struct Job {
             info["LSSupportsOpeningDocumentsInPlace"] = true
         }
         if game { info["GCSupportsGameMode"] = true }
+        if let artwork { try StoredApp.applyIcon(artwork, app: app, info: &info) }
         try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0).write(to: url)
         if let library {
             let dir = app.appendingPathComponent("Frameworks")
