@@ -1,0 +1,7 @@
+*.ipa
+*.p12
+*.mobileprovision
+*.pem
+*.key
+*.xcodeproj/
+.DS_Store

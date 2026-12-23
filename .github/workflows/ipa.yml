@@ -1,0 +1,23 @@
+name: TezSign IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TezSign-unsigned
+          path: TezSign-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 3
