@@ -40,6 +40,7 @@ final class LocalInstall: ObservableObject {
         else { throw Problem("Bundle ID yoki versiya mos emas") }
         let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        params.requiredInterfaceType = .loopback
         let server = try NWListener(using: params)
         let token = UUID().uuidString
         let prefix = "/\(token)/"
@@ -56,31 +57,52 @@ final class LocalInstall: ObservableObject {
                 switch state {
                 case .ready:
                     guard let port = server.port else { return }
-                    let remote = "https://install.tezstore.uz/v1/\(port.rawValue)/\(token)/\(bid)/\(version)/manifest.plist"
-                    guard let manifest = URL(string: remote) else { self.stop(); return }
+                    let expected = "http://127.0.0.1:\(port.rawValue)\(prefix)app.ipa"
+                    var generator = URLComponents()
+                    generator.scheme = "https"
+                    generator.host = "api.palera.in"
+                    generator.path = "/genPlist"
+                    generator.queryItems = [
+                        URLQueryItem(name: "bundleid", value: bid),
+                        URLQueryItem(name: "name", value: "TezSign"),
+                        URLQueryItem(name: "version", value: version),
+                        URLQueryItem(name: "fetchurl", value: expected)
+                    ]
+                    guard let manifest = generator.url,
+                          let encoded = manifest.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+                    else { self.stop(); self.status = "Manifest manzili noto‘g‘ri"; return }
                     Task { @MainActor in
                         do {
                             var request = URLRequest(url: manifest, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
                             request.httpMethod = "GET"
-                            let (data,response) = try await URLSession.shared.data(for: request)
+                            let config = URLSessionConfiguration.ephemeral
+                            config.httpShouldSetCookies = false
+                            config.urlCache = nil
+                            let session = URLSession(configuration: config)
+                            defer { session.finishTasksAndInvalidate() }
+                            let (data,response) = try await session.data(for: request)
                             guard self.listener === server else { return }
-                            let expected = "http://127.0.0.1:\(port.rawValue)\(prefix)app.ipa"
                             guard (response as? HTTPURLResponse)?.statusCode == 200, response.url == manifest,
                                   let plist = try PropertyListSerialization.propertyList(from: data,format: nil) as? [String:Any],
                                   let items = plist["items"] as? [[String:Any]], items.count == 1,
                                   let assets = items[0]["assets"] as? [[String:String]], assets.count == 1,
-                                  assets[0]["url"] == expected,
-                                  let url = URL(string: "itms-services://?action=download-manifest&url=" + remote) else {
+                                  assets[0]["url"] == expected, assets[0]["kind"] == "software-package",
+                                  let meta = items[0]["metadata"] as? [String:String],
+                                  meta["bundle-identifier"] == bid, meta["bundle-version"] == version, meta["kind"] == "software",
+                                  let url = URL(string: "itms-services://?action=download-manifest&url=" + encoded) else {
                                 throw Problem("Manifest javobi mos emas")
                             }
                             let ok = await UIApplication.shared.open(url)
                             guard self.listener === server else { return }
                             if !ok { self.stop() }
-                            self.status = ok ? "iOS so‘rovni oldi. Tasdiqlang va TezSign’ni ochiq tuting." : "iOS so‘rovni ochmadi."
+                            if !ok { self.status = "iOS so‘rovni ochmadi." }
+                            else if self.status == "Tayyorlanmoqda…" {
+                                self.status = "iOS so‘rovni oldi. Tasdiqlang va TezSign’ni ochiq tuting."
+                            }
                         } catch {
                             guard self.listener === server else { return }
                             self.stop()
-                            self.status = "install.tezstore.uz bilan ulanish xatosi. " + error.localizedDescription
+                            self.status = "api.palera.in bilan ulanish xatosi. " + error.localizedDescription
                         }
                     }
                 case .failed(let e): self.stop(); self.status = e.localizedDescription
@@ -145,3 +167,4 @@ final class LocalInstall: ObservableObject {
         })
     }
 }
+

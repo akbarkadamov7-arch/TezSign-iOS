@@ -110,7 +110,7 @@ struct Home: View {
                             Text("Tizim").tag(2)
                         }
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.3").foregroundStyle(.secondary)
+                        Text("TezSign 1.4").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)

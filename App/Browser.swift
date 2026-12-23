@@ -23,6 +23,7 @@ struct ImportPanel: UIViewControllerRepresentable {
 struct InstallPanel: View {
     let file: URL
     @ObservedObject var service: LocalInstall
+    @State private var approved = false
     var body: some View {
         NavigationStack {
             Form {
@@ -32,16 +33,17 @@ struct InstallPanel: View {
                 }
                 Section("Mahalliy o‘rnatish · Sinov") {
                     Label("IPA iPhone’da qoladi",systemImage: "lock.shield.fill")
-                    Text("Install bosilganda install.tezstore.uz saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
+                    Text("Install bosilganda api.palera.in saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
                     Text("Internet kerak. iOS mahalliy manzilni rad qilishi mumkin.").font(.footnote).foregroundStyle(.secondary)
+                    Toggle("Manifest uchun ma’lumot yuborishga roziman", isOn: $approved)
                     Button {
                         do { try service.start(file) }
                         catch { service.status = error.localizedDescription }
                     } label: { Label("Install",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).disabled(!approved)
                     if !service.status.isEmpty {
                         Text(service.status)
-                        Button("Yopish va to‘xtatish") { service.stop() }
+                        Button("To‘xtatish") { service.stop() }
                     }
                 }
             }.navigationTitle("O‘rnatish")
