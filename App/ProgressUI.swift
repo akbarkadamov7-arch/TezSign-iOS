@@ -58,6 +58,7 @@ struct MeterView: View {
 }
 
 struct SigningOverlay: View {
+    @Environment(\.accessibilityReduceMotion) private var reduce
     let meter: SignMeter
     var body: some View {
         ZStack {
@@ -65,7 +66,13 @@ struct SigningOverlay: View {
             TimelineView(.periodic(from: .now, by: 0.12)) { _ in
                 let state = meter.snapshot
                 VStack(spacing: 18) {
-                    Image(systemName:"hammer.fill").font(.largeTitle).foregroundStyle(.tint)
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.1),lineWidth:7)
+                        Circle().trim(from:0,to:CGFloat(state.1)/100).stroke(.tint,style:StrokeStyle(lineWidth:7,lineCap:.round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(reduce ? nil : .linear(duration:0.12),value:state.1)
+                        Image(systemName:"hammer.fill").font(.largeTitle).foregroundStyle(.tint)
+                    }.frame(width:94,height:94)
                     Text("Imzolash").font(.title2.bold())
                     MeterView(label: state.0, percent: state.1)
                     Text("TezSign’ni ochiq tuting").font(.footnote).foregroundStyle(.secondary)

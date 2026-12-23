@@ -90,6 +90,8 @@ struct ConfigPanel: View {
     @Binding var config:ProjectSettings
     @Environment(\.dismiss) var dismiss
     var defaults = false
+    var close: (() -> Void)? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduce
     func chip(_ name:String,_ symbol:String,_ on:Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
             HStack(spacing:6) {
@@ -98,7 +100,8 @@ struct ConfigPanel: View {
             }.font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,minHeight:48)
                 .padding(.horizontal,4).foregroundStyle(.white)
                 .background(on.wrappedValue ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.09)),in:RoundedRectangle(cornerRadius:13))
-        }.accessibilityValue(on.wrappedValue ? "Yoqilgan" : "O‘chiq")
+        }.buttonStyle(SpringPress()).animation(reduce ? nil : .snappy,value:on.wrappedValue)
+        .sensoryFeedback(.selection,trigger:on.wrappedValue).accessibilityValue(on.wrappedValue ? "Yoqilgan" : "O‘chiq")
     }
     var body: some View {
         ScrollView {
@@ -106,7 +109,7 @@ struct ConfigPanel: View {
                 HStack {
                     Text(defaults ? "Standart sozlamalar" : "Loyiha sozlamalari").font(.title3.bold())
                     Spacer()
-                    Button("Tayyor") { dismiss() }
+                    Button("Tayyor") { if let close { close() } else { dismiss() } }
                 }
                 LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10) {
                     chip("Files ruxsati","folder",$config.files)
@@ -130,7 +133,7 @@ struct ConfigPanel: View {
                 Text("Minimal iOS qiymati ilova kodini eski tizimga moslashtirmaydi. Fayl importi Files menyusiga tur qo‘shadi, faylni ochish ilova kodiga bog‘liq. Avtomatik ikonka tizimga ko‘rinishni tanlashga imkon beradi.").font(.caption).foregroundStyle(.secondary)
                 if !defaults { Button("Standart sozlamalarni tiklash") { config = .defaults } }
             }.padding(20)
-        }.presentationDetents([.fraction(0.73),.large]).presentationDragIndicator(.visible).presentationBackground(.ultraThinMaterial)
+        }.scrollDismissesKeyboard(.interactively)
     }
 }
 

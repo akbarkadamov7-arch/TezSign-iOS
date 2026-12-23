@@ -37,7 +37,7 @@ struct Home: View {
     @State private var showingInstall = false
 
     @StateObject private var service = LocalInstall()
-    @AppStorage("snow") var snow = false
+    @AppStorage("snow") var snow = true
     @AppStorage("lastLog17") var lastLog = ""
     @State private var downloading = false
     @Environment(\.accessibilityReduceMotion) var reduce
@@ -128,12 +128,13 @@ struct Home: View {
                         NavigationLink("Shartlar va maxfiylik") { Intro(review:true) }
                         Link("Tezstore ↗", destination:URL(string:"https://tezstore.uz")!)
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.7").foregroundStyle(.secondary)
+                        Text("TezSign 1.8").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }
             }
         }
+        .animation(reduce ? nil : .easeInOut(duration:0.22),value:tab)
         .safeAreaInset(edge:.bottom,spacing:0) { Dock(selection:$tab) }
         .overlay { if snow && !reduce { Flakes() } }
         .disabled(busy)

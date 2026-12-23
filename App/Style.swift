@@ -10,7 +10,7 @@ extension View {
     func card() -> some View {
         self.padding(17).frame(maxWidth:.infinity,alignment:.leading)
             .background(Color.panel.opacity(0.93),in:RoundedRectangle(cornerRadius:21))
-            .overlay(RoundedRectangle(cornerRadius:21).stroke(.white.opacity(0.065)))
+            .overlay(RoundedRectangle(cornerRadius:21).stroke(LinearGradient(colors:[.white.opacity(0.17),.white.opacity(0.035)],startPoint:.topLeading,endPoint:.bottomTrailing)))
     }
 }
 
@@ -62,6 +62,8 @@ struct Intro: View {
 }
 
 struct Dock: View {
+    @Namespace private var slide
+    @Environment(\.accessibilityReduceMotion) private var reduce
     @Binding var selection:Int
     let names = ["Loyihalar","Ilovalar","Fayllar","Sozlama"]
     let icons = ["shippingbox.fill","tray.full.fill","folder.fill","gearshape.fill"]
@@ -73,14 +75,22 @@ struct Dock: View {
                     let on = ids[i] == selection
                     Button { selection = ids[i] } label: {
                         VStack(spacing:4) {
-                            Image(systemName:icons[i]).font(.title3)
+                            Image(systemName:icons[i]).font(.title3).scaleEffect(on && !reduce ? 1.12 : 1)
                             Text(names[i]).font(.system(size:10,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         }.frame(maxWidth:.infinity,minHeight:51)
                             .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
-                            .background(on ? Color.black.opacity(0.47) : .clear,in:Capsule())
-                    }.accessibilityAddTraits(on ? .isSelected : [])
+                            .background {
+                                if on {
+                                    Capsule().fill(.black.opacity(0.56))
+                                        .overlay(Capsule().stroke(.white.opacity(0.1)))
+                                        .matchedGeometryEffect(id:"tab",in:slide)
+                                }
+                            }.contentShape(Capsule())
+                    }.buttonStyle(SpringPress()).accessibilityAddTraits(on ? .isSelected : [])
                 }
-            }.padding(4).background(.regularMaterial,in:Capsule()).overlay(Capsule().stroke(.white.opacity(0.16)))
+            }.animation(reduce ? nil : .spring(duration:0.39,bounce:0.21),value:selection)
+            .sensoryFeedback(.selection,trigger:selection)
+            .padding(5).background(.regularMaterial,in:Capsule()).overlay(Capsule().stroke(.white.opacity(0.16)))
         }.padding(.horizontal,12).padding(.bottom,3)
     }
 }
@@ -108,7 +118,7 @@ struct Flakes: View {
 }
 
 struct Look: View {
-    @AppStorage("snow") var snow = false
+    @AppStorage("snow") var snow = true
     @AppStorage("snowSpeed") var speed = 0.35
     @AppStorage("accent16") var color = 0
     @AppStorage("wall16") var wallpaper = Data()

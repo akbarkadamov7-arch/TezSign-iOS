@@ -24,21 +24,11 @@ struct Dashboard: View {
                     Spacer()
                     Button(action: add) { Image(systemName: "plus.circle.fill").font(.system(size: 36)) }.accessibilityLabel("IPA import qilish")
                 }
-                HStack(spacing:14) {
-                    Image(systemName:"checkmark.seal.fill").font(.title2).foregroundStyle(.tint)
-                    VStack(alignment:.leading,spacing:4) {
-                        Text("Imzolash sertifikati").font(.headline)
-                        Text(cert.isEmpty ? "Sozlamalarda tanlang" : cert).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }.card()
-                Button(action: add) {
-                    Label("IPA import qilish",systemImage: "square.and.arrow.down")
-                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical,8)
-                }.buttonStyle(.borderedProminent).controlSize(.large)
+                SignPass(cert:cert,add:add)
                 HStack {
                     Text("Ish maydoni").font(.title3.bold())
                     Spacer()
-                    Button { searching.toggle(); query = "" } label: {
+                    Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
                             .frame(width: 38,height: 38).background(.quaternary,in: RoundedRectangle(cornerRadius: 11))
                     }.foregroundStyle(.primary).accessibilityLabel("Qidirish")
@@ -98,6 +88,7 @@ struct AppEditor: View {
     let sign: (Job) -> Void
     let delete: () -> Void
     @State private var photo: PhotosPickerItem?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showOptions = false
     @State private var changing = false
     @State private var confirm = false
@@ -129,10 +120,18 @@ struct AppEditor: View {
                 Label("Fayllar iPhone’da qoladi",systemImage: "lock").font(.footnote).foregroundStyle(.secondary)
                 Button("Kutubxonadan o‘chirish",role: .destructive) { confirm = true }
             }.padding(18)
-        }.background(Color(uiColor: .systemGroupedBackground))
+        }.background(Color.ink)
+        .overlay {
+            if showOptions {
+                ProjectPopover(config:$job.config,open:$showOptions)
+                    .transition(reduceMotion ? .opacity : .scale(scale:0.77,anchor:.bottomLeading).combined(with:.opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration:0.35,bounce:0.16),value:showOptions)
+        .sensoryFeedback(.selection,trigger:showOptions)
         .safeAreaInset(edge:.bottom) {
             HStack {
-                Button { showOptions = true } label: { Label("Sozlash",systemImage:"slider.horizontal.3").font(.headline).padding(.vertical,7) }.buttonStyle(.bordered).controlSize(.large)
+                Button { showOptions.toggle() } label: { Label("Sozlash",systemImage:"slider.horizontal.3").font(.headline).padding(.vertical,7) }.buttonStyle(.bordered).controlSize(.large)
                 Button {
                     if save(job) {
                         var request = job
@@ -143,10 +142,10 @@ struct AppEditor: View {
                     }
                 } label: {
                     Label(job.config.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "hammer.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
-                }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing)
+                }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing || showOptions)
             }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
         }
-        .sheet(isPresented:$showOptions) { ConfigPanel(config:$job.config) }
+        
         .navigationTitle("Loyiha tafsilotlari").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Saqlash") { if save(job) { dismiss() } }.disabled(changing) }
         .confirmationDialog("Asl IPA ham o‘chiriladi", isPresented: $confirm,titleVisibility: .visible) {
