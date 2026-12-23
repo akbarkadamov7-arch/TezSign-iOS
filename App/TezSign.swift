@@ -41,6 +41,7 @@ struct Home: View {
     @AppStorage("snow") var snow = true
     @AppStorage("lastLog17") var lastLog = ""
     @State private var downloading = false
+    @State private var updatingSelf = false
     @Environment(\.accessibilityReduceMotion) var reduce
     @State private var bytes: Int64 = 0
     private let fm = FileManager.default
@@ -143,11 +144,15 @@ struct Home: View {
                             Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down") }
                         }
                         MenuBlock(title:"TezSign") {
+                            Button { updatingSelf = true } label: {
+                                MenuLine("TezSign’ni yangilash","Yangi IPA faylidan","arrow.triangle.2.circlepath")
+                            }
+                            Divider().padding(.leading,45)
                             NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield") }
                             Divider().padding(.leading,45)
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
-                        Text("TezSign 2.2.1").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.3").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(SpringPress()).padding(17)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
@@ -171,6 +176,7 @@ struct Home: View {
         .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
         .animation(reduce ? nil : .easeInOut(duration: 0.22), value: busy)
         .sensoryFeedback(.success, trigger: showingInstall)
+        .sheet(isPresented:$updatingSelf,onDismiss:{ reload() }) { SelfUpdate() }
         .sheet(isPresented:$downloading) {
             DownloadView { url in
                 downloading = false
@@ -192,7 +198,7 @@ struct Home: View {
             if let installFile { InstallPanel(file: installFile, service: service) }
         }
         .onOpenURL { url in
-            guard url.isFileURL, !busy else { return }
+            guard url.isFileURL, !busy, !updatingSelf else { return }
             kind = url.pathExtension.lowercased()
             guard ["ipa","tipa","mobileprovision","p12","dylib"].contains(kind) else { return }
             tab = ["mobileprovision","p12"].contains(kind) ? 2 : 0

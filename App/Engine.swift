@@ -56,6 +56,7 @@ struct Job {
     var sourceFormat = "ipa"
     var restoredIcon:Data?
     var displayTitle = ""
+    var selfUpdate = false
     var extensionName:String {
         config.format == 2 || (config.format == 0 && sourceFormat == "tipa") ? "tipa" : "ipa"
     }
@@ -66,6 +67,19 @@ struct Job {
             throw Problem("Sozlamalarda sertifikat qo‘shing")
         }
         let details = try credentials.inspect()
+        if selfUpdate {
+            guard UpdatePolicy.matches(details.intendedID,bundle:identifier) else {
+                throw Problem("Saqlangan profil joriy TezSign Bundle ID’siga mos emas. Sozlamalarda mos sertifikat va profilni saqlang.")
+            }
+            if let url = Bundle.main.url(forResource:"embedded",withExtension:"mobileprovision"),
+               let raw = try? Data(contentsOf:url),
+               let start = raw.range(of:Data("<plist".utf8)),
+               let end = raw.range(of:Data("</plist>".utf8),in:start.lowerBound..<raw.endIndex),
+               let plist = try? PropertyListSerialization.propertyList(from:raw.subdata(in:start.lowerBound..<end.upperBound),format:nil) as? [String:Any],
+               let team = (plist["TeamIdentifier"] as? [String])?.first, team != details.teamID {
+                throw Problem("Sertifikat jamoasi joriy TezSign jamoasidan farq qiladi. Avvalgi jamoa sertifikatini tanlang.")
+            }
+        }
         meter.note(details.subject + " · " + details.teamID)
         meter.mark("IPA tekshirilmoqda",5)
         let fm = FileManager.default
@@ -118,6 +132,9 @@ struct Job {
               let binary = info["CFBundleExecutable"] as? String,
               !binary.isEmpty, !binary.contains("/"), !binary.contains("\0"),
               binary != ".", binary != ".." else { throw Problem("Info.plist noto‘g‘ri") }
+        if selfUpdate {
+            _ = try UpdatePolicy.permits(info,current:Bundle.main.infoDictionary ?? [:])
+        }
         let exe = app.appendingPathComponent(binary)
         guard fm.isExecutableFile(atPath: exe.path) || fm.fileExists(atPath: exe.path) else {
             throw Problem("Ilova fayli topilmadi")
