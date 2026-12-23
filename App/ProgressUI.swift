@@ -35,10 +35,10 @@ struct MeterView: View {
             HStack {
                 Text(label).font(.subheadline.weight(.medium))
                 Spacer()
-                Text("\(percent)%").font(.title3.bold().monospacedDigit()).foregroundStyle(.blue)
+                Text("\(percent)%").font(.title3.bold().monospacedDigit()).foregroundStyle(.tint)
                     .contentTransition(.numericText())
             }
-            ProgressView(value: Double(percent),total: 100).tint(.blue)
+            ProgressView(value: Double(percent),total: 100).tint(Color.coral)
         }
         .animation(reduce ? nil : .easeOut(duration: 0.15),value: percent)
         .accessibilityElement(children: .combine)
@@ -53,7 +53,7 @@ struct SigningOverlay: View {
             TimelineView(.periodic(from: .now, by: 0.12)) { _ in
                 let state = meter.snapshot
                 VStack(spacing: 18) {
-                    Image("Mark").resizable().scaledToFit().frame(width: 48,height: 48)
+                    Image(systemName:"hammer.fill").font(.largeTitle).foregroundStyle(.tint)
                     Text("Imzolash").font(.title2.bold())
                     MeterView(label: state.0, percent: state.1)
                     Text("TezSign’ni ochiq tuting").font(.footnote).foregroundStyle(.secondary)

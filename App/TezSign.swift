@@ -4,8 +4,14 @@ import Security
 
 @main
 struct TezSignApp: App {
+    @AppStorage("accepted16") private var accepted = false
+    @AppStorage("accent16") private var color = 0
     var body: some Scene {
-        WindowGroup { Home().tint(.blue) }
+        WindowGroup {
+            Group {
+                if accepted { Home() } else { Intro() }
+            }.tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
+        }
     }
 }
 
@@ -31,7 +37,10 @@ struct Home: View {
     @State private var showingInstall = false
 
     @StateObject private var service = LocalInstall()
-    @AppStorage("theme") var theme = 0
+    @AppStorage("snow") var snow = false
+    @AppStorage("compress16") var compress = false
+    @AppStorage("install16") var installDefault = true
+    @AppStorage("urls16") var urls = false
     @AppStorage("game") var game = false
     @AppStorage("files") var files = false
     @Environment(\.accessibilityReduceMotion) var reduce
@@ -39,7 +48,8 @@ struct Home: View {
     private let fm = FileManager.default
 
     var body: some View {
-        TabView(selection: $tab) {
+        ZStack {
+            if tab == 0 {
             NavigationStack {
                 Dashboard(items: items,cert: cert,add: { pick("ipa") },select: openApp,delete: erase)
                     .navigationDestination(item: $current) { app in
@@ -48,7 +58,12 @@ struct Home: View {
                                       cert: cert,pick: { pick("dylib") },save: save,sign: sign,delete: { erase(app) })
                         }
                     }
-            }.tabItem { Label("Asosiy", systemImage: "house.fill") }.tag(0)
+            }
+            } else if tab == 3 {
+                NavigationStack {
+                    SignedApps(revision:revision) { url in installFile = url; showingInstall = true }
+                }
+            } else if tab == 1 {
             NavigationStack {
                 FileBrowser(folder: .documentsDirectory, choose: { url in
                     kind = url.pathExtension.lowercased()
@@ -57,10 +72,12 @@ struct Home: View {
                     receive(url)
                 }, install: { url in installFile = url; showingInstall = true },
                 add: { folder in destination = folder; pick("any") }, revision: revision)
-            }.tabItem { Label("Fayllar", systemImage: "folder") }.tag(1)
+            }
+            } else {
             NavigationStack {
                 Form {
                     Section {
+                        NavigationLink("Ilova mavzusi") { Look() }
                         NavigationLink("Sertifikat boshqaruvi") {
                             Form {
                             Section("Sertifikat") {
@@ -99,6 +116,9 @@ struct Home: View {
                         }
                         NavigationLink("Imzolash sozlamalari") {
                             Form {
+                                Toggle("IPA’ni siqish",isOn:$compress)
+                                Toggle("Imzolangach o‘rnatish oynasini ochish",isOn:$installDefault)
+                                Toggle("URL sxemalarini olib tashlash",isOn:$urls)
                                 Toggle("Game Mode", isOn: $game)
                                 Toggle("Files’da ko‘rsatish", isOn: $files)
                                 Text("Keyingi import uchun standart qiymatlar.")
@@ -107,17 +127,23 @@ struct Home: View {
                         Button("Resurs import qilish") { destination = .documentsDirectory; pick("any") }
                     }
                     Section {
-                        Picker("Mavzu", selection: $theme) {
-                            Text("Premium Dark").tag(0)
-                            Text("Yorug‘").tag(1)
-                            Text("Tizim").tag(2)
+                        NavigationLink("O‘rnatish xizmati") {
+                            Form {
+                                Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
+                                Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
+                            }.navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
                         }
+                        NavigationLink("Shartlar va maxfiylik") { Intro(review:true) }
+                        Link("Tezstore ↗", destination:URL(string:"https://tezstore.uz")!)
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.5").foregroundStyle(.secondary)
+                        Text("TezSign 1.6").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
-            }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)
+            }
+            }
         }
+        .safeAreaInset(edge:.bottom,spacing:0) { Dock(selection:$tab) }
+        .overlay { if snow && !reduce { Flakes() } }
         .disabled(busy)
         .overlay {
             if let meter { SigningOverlay(meter: meter) }
@@ -128,7 +154,7 @@ struct Home: View {
             do { items = try StoredApp.load(); cert = try Credentials.read()?.name ?? "" }
             catch { self.error = explain(error) }
         }
-        .preferredColorScheme(theme == 0 ? .dark : theme == 1 ? .light : nil)
+
         .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
         .animation(reduce ? nil : .easeInOut(duration: 0.22), value: busy)
         .sensoryFeedback(.success, trigger: showingInstall)
@@ -228,6 +254,9 @@ struct Home: View {
     private func openApp(_ app: StoredApp) {
         if let library = job?.library { try? fm.removeItem(at: library) }
         job = Job(ipa: app.ipa, title: app.title, identifier: app.bundle, files: files, game: game, artwork: app.artwork)
+        job?.removeURLs = urls
+        job?.compress = compress
+        job?.showInstall = installDefault
         current = app
     }
 
@@ -274,9 +303,9 @@ struct Home: View {
                 installFile = try await Task.detached { try request.run(meter: tracker) }.value
                 try? await Task.sleep(for: .milliseconds(380))
                 current = nil
-                showingInstall = true
+                showingInstall = request.showInstall
                 reload()
-                tab = 1
+                tab = 3
             } catch { self.error = tracker.snapshot.0 + "\n" + explain(error) }
         }
     }
@@ -293,12 +322,8 @@ struct Options: View {
             TextField("Bundle ID", text: $job.identifier)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Divider()
-            DisclosureGroup("Qo‘shimcha funksiyalar") {
+            DisclosureGroup("Ulangan plaginlar") {
                 VStack(alignment: .leading, spacing: 14) {
-                    Toggle("Game Mode", isOn: $job.game)
-                    Text("Mos o‘yinlarda rejimni iOS boshqaradi.").font(.caption).foregroundStyle(.secondary)
-                    Toggle("Files’da ko‘rsatish", isOn: $job.files)
-                    Text("Documents ichidagi fayllarni ko‘rish va tahrirlash mumkin bo‘ladi.").font(.caption).foregroundStyle(.secondary)
                     Button(action: pick) { Label("Dylib qo‘shish", systemImage: "plus.circle") }
                     if let lib = job.library {
                         Text(lib.lastPathComponent)

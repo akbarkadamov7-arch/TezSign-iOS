@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 
 struct Dashboard: View {
+    @AppStorage("wall16") private var wallpaper = Data()
     let items: [StoredApp]
     let cert: String
     let add: () -> Void
@@ -18,18 +19,24 @@ struct Dashboard: View {
         ScrollView {
             VStack(alignment: .leading,spacing: 20) {
                 HStack(spacing: 10) {
-                    Image("Mark").resizable().scaledToFit().frame(width: 44,height: 52)
-                    Text("TezSign").font(.largeTitle.bold())
+                    Image(systemName:"shippingbox.fill").font(.title).foregroundStyle(.tint)
+                    Text("Loyihalar").font(.title.bold())
                     Spacer()
                     Button(action: add) { Image(systemName: "plus.circle.fill").font(.system(size: 36)) }.accessibilityLabel("IPA import qilish")
                 }
-                CertBanner(cert: cert)
+                HStack(spacing:14) {
+                    Image(systemName:"checkmark.seal.fill").font(.title2).foregroundStyle(.tint)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text("Imzolash sertifikati").font(.headline)
+                        Text(cert.isEmpty ? "Sozlamalarda tanlang" : cert).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.card()
                 Button(action: add) {
                     Label("IPA import qilish",systemImage: "square.and.arrow.down")
                         .font(.headline).frame(maxWidth: .infinity).padding(.vertical,8)
                 }.buttonStyle(.borderedProminent).controlSize(.large)
                 HStack {
-                    Text("Ilovalar").font(.title.bold())
+                    Text("Ish maydoni").font(.title3.bold())
                     Spacer()
                     Button { searching.toggle(); query = "" } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
@@ -51,7 +58,7 @@ struct Dashboard: View {
                                 }
                                 Spacer(minLength: 0)
                                 Text("Imzolash").font(.subheadline.bold()).foregroundStyle(.white)
-                                    .padding(.horizontal,10).padding(.vertical,8).background(.blue,in: RoundedRectangle(cornerRadius: 10))
+                                    .padding(.horizontal,10).padding(.vertical,8).background(.tint,in: RoundedRectangle(cornerRadius: 10))
                             }.padding(13).contentShape(Rectangle()).onTapGesture { select(app) }
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
                             .accessibilityAction { select(app) }
@@ -62,10 +69,17 @@ struct Dashboard: View {
                             }
                             if app.id != matches.last?.id { Divider().padding(.leading,80) }
                         }
-                    }.background(Color(uiColor: .secondarySystemGroupedBackground),in: RoundedRectangle(cornerRadius: 18))
+                    }.background(Color.panel.opacity(0.91),in: RoundedRectangle(cornerRadius: 18))
                 }
             }.padding(18)
-        }.background(Color(uiColor: .systemGroupedBackground))
+        }.background {
+            Color.ink.ignoresSafeArea()
+            if let image = UIImage(data:wallpaper) {
+                GeometryReader { geo in
+                    Image(uiImage:image).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height).clipped().opacity(0.5)
+                }.allowsHitTesting(false)
+            }
+        }
         .animation(reduce ? nil : .snappy,value: searching)
         .animation(reduce ? nil : .spring(duration: 0.4),value: items.map(\.id))
         .alert("Asl IPA va sozlamalari o‘chirilsinmi?",isPresented: Binding(get: { pending != nil },set: { if !$0 { pending = nil } }),presenting: pending) { app in
@@ -84,6 +98,7 @@ struct AppEditor: View {
     let sign: (Job) -> Void
     let delete: () -> Void
     @State private var photo: PhotosPickerItem?
+    @State private var showOptions = false
     @State private var changing = false
     @State private var confirm = false
     @State private var imageError = ""
@@ -92,9 +107,9 @@ struct AppEditor: View {
         ScrollView {
             VStack(spacing: 16) {
                 PhotosPicker(selection: $photo,matching: .images) {
-                    AppTile(png: job.artwork ?? app.originalIcon,side: 136)
+                    AppTile(png: job.artwork ?? app.originalIcon,side: 96)
                         .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "camera.fill").foregroundStyle(.white).padding(10).background(.blue,in: Circle())
+                            Image(systemName: "camera.fill").foregroundStyle(.white).padding(10).background(.tint,in: Circle())
                         }
                 }.accessibilityLabel("Logoni o‘zgartirish")
                 Text(job.title).font(.title.bold()).multilineTextAlignment(.center)
@@ -105,11 +120,17 @@ struct AppEditor: View {
                 Text("Ilova ma’lumotlari").font(.headline).frame(maxWidth: .infinity,alignment: .leading)
                 Options(job: $job,pick: pick)
                 HStack {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.blue)
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.tint)
                     Text(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert)
                     Spacer()
-                }.padding().background(Color(uiColor: .secondarySystemGroupedBackground),in: RoundedRectangle(cornerRadius: 16))
+                }.padding().background(Color.panel.opacity(0.91),in: RoundedRectangle(cornerRadius: 16))
                 Label("Fayllar iPhone’da qoladi",systemImage: "lock").font(.footnote).foregroundStyle(.secondary)
+                Button("Kutubxonadan o‘chirish",role: .destructive) { confirm = true }
+            }.padding(18)
+        }.background(Color(uiColor: .systemGroupedBackground))
+        .safeAreaInset(edge:.bottom) {
+            HStack {
+                Button { showOptions = true } label: { Label("Sozlash",systemImage:"slider.horizontal.3").font(.headline).padding(.vertical,7) }.buttonStyle(.bordered).controlSize(.large)
                 Button {
                     if save(job) {
                         var request = job
@@ -118,12 +139,12 @@ struct AppEditor: View {
                         sign(request)
                     }
                 } label: {
-                    Label("Imzolash",systemImage: "signature").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
+                    Label(job.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "hammer.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
                 }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing)
-                Button("Kutubxonadan o‘chirish",role: .destructive) { confirm = true }
-            }.padding(18)
-        }.background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Imzolash").navigationBarTitleDisplayMode(.inline)
+            }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
+        }
+        .sheet(isPresented:$showOptions) { ProjectConfig(job:$job) }
+        .navigationTitle("Loyiha tafsilotlari").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Saqlash") { if save(job) { dismiss() } }.disabled(changing) }
         .confirmationDialog("Asl IPA ham o‘chiriladi", isPresented: $confirm,titleVisibility: .visible) {
             Button("O‘chirish",role: .destructive) { delete() }

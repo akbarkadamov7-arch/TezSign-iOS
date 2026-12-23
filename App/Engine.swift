@@ -54,6 +54,9 @@ struct Job {
     var game = false
     var library: URL?
     var artwork: Data?
+    var compress = false
+    var removeURLs = false
+    var showInstall = true
 
     func run(meter: SignMeter) throws -> URL {
         meter.mark("Sertifikat va profil tekshirilmoqda",1)
@@ -125,6 +128,7 @@ struct Job {
             info["UIFileSharingEnabled"] = true
             info["LSSupportsOpeningDocumentsInPlace"] = true
         }
+        if removeURLs { info.removeValue(forKey:"CFBundleURLTypes") }
         if game { info["GCSupportsGameMode"] = true }
         if let artwork { try StoredApp.applyIcon(artwork, app: app, info: &info) }
         try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0).write(to: url)
@@ -155,7 +159,7 @@ struct Job {
         let temp = root.appendingPathComponent("signed.ipa")
         let packing = Progress(totalUnitCount: 0)
         meter.mark("Imzolangan IPA yig‘ilmoqda",74,24,packing)
-        try fm.zipItem(at: payload, to: temp, shouldKeepParent: true,progress: packing)
+        try fm.zipItem(at: payload, to: temp, shouldKeepParent: true,compressionMethod: compress ? .deflate : .none,progress: packing)
         meter.mark("Natija tekshirilmoqda",98)
         let output = try Archive(url: temp,accessMode: .read)
         let base = "Payload/" + app.lastPathComponent + "/"
