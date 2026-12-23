@@ -3,7 +3,7 @@ import PhotosUI
 
 extension Color {
     static let coral = Color(red:0.93,green:0.29,blue:0.34)
-    static let ink = Color(red:0.047,green:0.051,blue:0.06)
+    static let ink = Color.black
     static let panel = Color(red:0.091,green:0.095,blue:0.106)
 }
 extension View {
@@ -67,7 +67,7 @@ struct Dock: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Binding var selection:Int
     let names = ["Loyihalar","Ilovalar","Fayllar","Sozlama"]
-    let icons = ["shippingbox.fill","tray.full.fill","folder.fill","gearshape.fill"]
+    let icons = ["shippingbox","square.grid.2x2","folder","gearshape"]
     let ids = [0,3,1,2]
     var body: some View {
         HStack(spacing:8) {
@@ -76,18 +76,24 @@ struct Dock: View {
                     let on = ids[i] == selection
                     Button { selection = ids[i] } label: {
                         VStack(spacing:4) {
-                            Image(systemName:icons[i]).font(.title3).scaleEffect(on && !reduce ? 1.12 : 1)
+                            Image(systemName:icons[i])
+                                .symbolVariant(on ? .fill : .none)
+                                .symbolRenderingMode(.hierarchical)
+                                .font(.system(size:22,weight:.medium))
+                                .frame(width:30,height:26)
+                                .scaleEffect(on && !reduce ? 1.06 : 1)
+                                .accessibilityHidden(true)
                             Text(names[i]).font(.system(size:11,weight:.bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        }.frame(maxWidth:.infinity,minHeight:51)
-                            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
+                        }.frame(maxWidth:.infinity,minHeight:55)
+                            .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.78)))
                             .background {
                                 if on {
-                                    Capsule().fill(.black.opacity(0.56))
+                                    Capsule().fill(.white.opacity(0.09))
                                         .overlay(Capsule().stroke(.white.opacity(0.1)))
                                         .matchedGeometryEffect(id:"tab",in:slide)
                                 }
                             }.contentShape(Capsule())
-                    }.buttonStyle(SpringPress()).accessibilityAddTraits(on ? .isSelected : [])
+                    }.buttonStyle(SpringPress()).accessibilityLabel(i == 3 ? "Sozlamalar" : names[i]).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }.animation(reduce ? nil : .spring(response:0.35,dampingFraction:1),value:selection)
             .sensoryFeedback(.selection,trigger:selection)
@@ -134,7 +140,7 @@ struct Look: View {
                     Toggle("Qor effekti",isOn:$snow)
                     Divider()
                     Text("Qor tezligi")
-                    HStack { Image(systemName:"tortoise"); Slider(value:$speed); Image(systemName:"hare") }.disabled(!snow)
+                    HStack { Image(systemName:"tortoise.fill").foregroundStyle(.tint); Slider(value:$speed); Image(systemName:"hare.fill").foregroundStyle(.tint) }.disabled(!snow)
                 }.card()
                 HStack {
                     if let img = UIImage(data:wallpaper) {

@@ -79,7 +79,7 @@ struct Home: View {
                             NavigationLink { Look() } label: {
                                 MenuLine("Mavzu","Rang va shrift","paintpalette")
                             }
-                            Divider().padding(.leading,51)
+                            Divider().padding(.leading,45)
                             NavigationLink {
                             Form {
                             Section("Sertifikat") {
@@ -115,39 +115,39 @@ struct Home: View {
                     }
                     Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol va profil saqlashdan oldin tekshiriladi.")
                         .font(.footnote).foregroundStyle(.secondary)
-                            }.navigationTitle("Sertifikat")
+                            }.blackCanvas().navigationTitle("Sertifikat")
                             } label: {
                                 MenuLine("Sertifikat",cert.isEmpty ? "P12 qo‘shish" : cert,"checkmark.seal")
                             }
-                            Divider().padding(.leading,51)
+                            Divider().padding(.leading,45)
                             NavigationLink { DefaultConfig() } label: {
                                 MenuLine("Imzolash sozlamalari","Eksport, siqish va ruxsatlar","slider.horizontal.3")
                             }
-                            Divider().padding(.leading,51)
+                            Divider().padding(.leading,45)
                             NavigationLink {
                                 Form {
                                     Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
                                     Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
-                                }.navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
-                            } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.and.arrow.forward") }
-                            Divider().padding(.leading,51)
+                                }.blackCanvas().navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
+                            } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.gen3") }
+                            Divider().padding(.leading,45)
                             NavigationLink { ActivityLog() } label: { MenuLine("Imzolash jurnali","","clock.arrow.circlepath") }
                         }
                         MenuBlock(title:"Fayllar") {
                             NavigationLink { FilePreferences() } label: {
-                                MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder.fill")
+                                MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder")
                             }
-                            Divider().padding(.leading,51)
-                            Button { downloading = true } label: { MenuLine("IPA yuklab olish","","arrow.down.circle.fill") }
-                            Divider().padding(.leading,51)
-                            Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down.fill") }
+                            Divider().padding(.leading,45)
+                            Button { downloading = true } label: { MenuLine("IPA yuklab olish","","arrow.down.circle") }
+                            Divider().padding(.leading,45)
+                            Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down") }
                         }
                         MenuBlock(title:"TezSign") {
-                            NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield.fill") }
-                            Divider().padding(.leading,51)
-                            Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag.fill") }
+                            NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield") }
+                            Divider().padding(.leading,45)
+                            Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
-                        Text("TezSign 2.1").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.2").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(SpringPress()).padding(17)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
@@ -155,6 +155,7 @@ struct Home: View {
         }
         .animation(reduce ? nil : .easeInOut(duration:0.22),value:tab)
         .safeAreaInset(edge:.bottom,spacing:0) { Dock(selection:$tab) }
+        .background(Color.black.ignoresSafeArea())
         .overlay { if snow && !reduce { Flakes() } }
         .disabled(busy)
         .overlay {

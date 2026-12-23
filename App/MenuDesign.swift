@@ -4,20 +4,24 @@ struct GlyphTile: View {
     let icon:String
     var body: some View {
         Image(systemName:icon)
-            .font(.title3.weight(.medium))
+            .symbolRenderingMode(.hierarchical)
+            .font(.title2.weight(.medium))
             .foregroundStyle(.tint)
-            .frame(width:38,height:38)
+            .frame(width:32,height:36)
             .accessibilityHidden(true)
     }
     static func file(_ url: URL) -> Self {
         if url.hasDirectoryPath { return Self(icon:"folder.fill") }
         switch url.pathExtension.lowercased() {
-        case "ipa","tipa": return Self(icon:"shippingbox.fill")
-        case "p12": return Self(icon:"key.fill")
-        case "mobileprovision": return Self(icon:"checkmark.seal.fill")
-        case "dylib": return Self(icon:"puzzlepiece.fill")
+        case "ipa","tipa": return Self(icon:"shippingbox")
+        case "p12": return Self(icon:"key")
+        case "mobileprovision": return Self(icon:"checkmark.seal")
+        case "dylib": return Self(icon:"puzzlepiece.extension")
+        case "png","jpg","jpeg","heic": return Self(icon:"photo")
+        case "plist","json": return Self(icon:"list.bullet.rectangle")
+        case "txt","log","md": return Self(icon:"doc.text")
         case "zip": return Self(icon:"doc.zipper")
-        default: return Self(icon:"doc.fill")
+        default: return Self(icon:"doc")
         }
     }
 }

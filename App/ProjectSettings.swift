@@ -95,13 +95,15 @@ struct ConfigPanel: View {
     func chip(_ name:String,_ symbol:String,_ on:Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
             HStack(spacing:6) {
-                Image(systemName:symbol).font(.body.bold()).frame(width:24)
+                Image(systemName:symbol).font(.body.weight(.semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .frame(width:24,height:24).accessibilityHidden(true)
                 Text(name).lineLimit(2).minimumScaleFactor(0.78)
             }.font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,minHeight:48)
                 .padding(.horizontal,4).foregroundStyle(.white)
                 .background(on.wrappedValue ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.09)),in:RoundedRectangle(cornerRadius:13))
         }.buttonStyle(SpringPress()).animation(reduce ? nil : .snappy,value:on.wrappedValue)
-        .sensoryFeedback(.selection,trigger:on.wrappedValue).accessibilityValue(on.wrappedValue ? "Yoqilgan" : "O‘chiq")
+        .sensoryFeedback(.selection,trigger:on.wrappedValue).accessibilityAddTraits(on.wrappedValue ? .isSelected : []).accessibilityValue(on.wrappedValue ? "Yoqilgan" : "O‘chiq")
     }
     var body: some View {
         ScrollView {
@@ -140,7 +142,7 @@ struct ConfigPanel: View {
 struct DefaultConfig: View {
     @State private var prefs = ProjectSettings.defaults
     var body: some View {
-        ConfigPanel(config:$prefs,defaults:true).navigationBarTitleDisplayMode(.inline)
+        ConfigPanel(config:$prefs,defaults:true).background(Color.ink).navigationBarTitleDisplayMode(.inline)
             .onChange(of:prefs) {
                 if let data = try? JSONEncoder().encode(prefs) { UserDefaults.standard.set(data,forKey:"defaultConfig17") }
             }

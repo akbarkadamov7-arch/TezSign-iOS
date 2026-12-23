@@ -23,8 +23,9 @@ struct Dashboard: View {
                     Spacer()
                     Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
-                            .frame(width: 44,height: 44).background(.quaternary,in: Circle())
-                    }.foregroundStyle(.primary).accessibilityLabel("Qidirish")
+                            .font(.title3.weight(.medium)).frame(width:44,height:44)
+                            .contentTransition(reduce ? .identity : .symbolEffect(.replace))
+                    }.foregroundStyle(.tint).accessibilityLabel(searching ? "Qidiruvni yopish" : "Qidirish")
                 }
                 ImportBanner(add:add)
                 HStack {
@@ -36,7 +37,7 @@ struct Dashboard: View {
                     ContentUnavailableView(items.isEmpty ? "IPA tanlang" : "Ilova topilmadi",systemImage: "square.stack.3d.up",
                         description: Text(items.isEmpty ? "Import qilingan ilovalar shu yerda saqlanadi." : "Boshqa nom kiriting."))
                 } else {
-                    LazyVStack(spacing: 11) {
+                    LazyVStack(spacing: 0) {
                         ForEach(matches) { app in
                             HStack(spacing: 11) {
                                 AppTile(png: app.artwork ?? app.originalIcon,side: 55)
@@ -47,8 +48,8 @@ struct Dashboard: View {
                                 }
                                 Spacer(minLength: 0)
                                 Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.tint)
-                                    .frame(width:32,height:32).background(.quaternary,in:Circle())
-                            }.card().modifier(LiftIn(delay:app.id == matches.first?.id ? 0 : 0.07)).contentShape(Rectangle()).onTapGesture { select(app) }
+                                    .frame(width:24,height:32)
+                            }.padding(.horizontal,15).padding(.vertical,13).modifier(LiftIn(delay:app.id == matches.first?.id ? 0 : 0.07)).contentShape(Rectangle()).onTapGesture { select(app) }
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
                             .accessibilityAction { select(app) }
                             .contextMenu {
@@ -56,8 +57,9 @@ struct Dashboard: View {
                                 ShareLink(item: app.ipa) { Label("Asl IPA’ni ulashish",systemImage: "square.and.arrow.up") }
                                 Button("O‘chirish",systemImage: "trash",role: .destructive) { pending = app }
                             }
+                            if app.id != matches.last?.id { Divider().padding(.leading,81) }
                         }
-                    }
+                    }.background(Color.panel.opacity(0.94),in:RoundedRectangle(cornerRadius:22))
                 }
             }.padding(18)
         }.background {
@@ -141,7 +143,7 @@ struct AppEditor: View {
                         sign(request)
                     }
                 } label: {
-                    Label(job.config.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "hammer.fill").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
+                    Label(job.config.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "signature").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
                 }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing || showOptions)
             }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
         }

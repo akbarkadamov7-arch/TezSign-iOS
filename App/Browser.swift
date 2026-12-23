@@ -69,7 +69,7 @@ struct InstallPanel: View {
                         Text("100% — fayl uzatish tugaganini bildiradi. iOS yakuniy natijani ilovaga qaytarmaydi.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.navigationTitle("O‘rnatish").interactiveDismissDisabled(service.active && service.percent < 100)
+            }.blackCanvas().navigationTitle("O‘rnatish").interactiveDismissDisabled(service.active && service.percent < 100)
             .onDisappear { service.stop() }
         }
     }
@@ -180,7 +180,7 @@ struct FileBrowser: View {
                         Text("Vaqti").tag(1)
                         Text("Turi").tag(2)
                     }
-                } label: { Image(systemName: "ellipsis.circle") }
+                } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(width:44,height:44).accessibilityLabel("Fayl amallari") }
             }
         }
         .onAppear { refresh() }.onChange(of: order) { refresh() }.onChange(of: revision) { refresh() }

@@ -8,7 +8,7 @@ struct ActivityLog:View {
         ScrollView {
             Text(log.isEmpty ? "Hozircha imzolash bajarilmagan." : log)
                 .font(.system(.footnote,design:.monospaced)).lineSpacing(6).textSelection(.enabled).card().padding()
-        }.navigationTitle("Imzolash jurnali").navigationBarTitleDisplayMode(.inline)
+        }.blackCanvas().navigationTitle("Imzolash jurnali").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button(copied ? "Nusxalandi" : "Nusxalash") {
                 UIPasteboard.general.setItems([["public.utf8-plain-text":log]],options:[.localOnly:true,.expirationDate:Date().addingTimeInterval(180)])
@@ -37,7 +37,7 @@ struct FilePreferences:View {
                 Toggle("Importdan so‘ng yuklangan nusxani o‘chirish",isOn:$clear).disabled(!auto)
                 Text("Faqat muvaffaqiyatli avtomatik importdan so‘ng TezSign yuklagan nusxa o‘chadi.").font(.caption).foregroundStyle(.secondary)
             }
-        }.navigationTitle("Fayl menejeri").navigationBarTitleDisplayMode(.inline)
+        }.blackCanvas().navigationTitle("Fayl menejeri").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -59,7 +59,7 @@ struct DownloadView:View {
                     else { Button("Yuklash") { start() } }
                     if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
                 }
-            }.navigationTitle("IPA yuklash").toolbar { Button("Bekor qilish") { task?.cancel(); dismiss() } }
+            }.blackCanvas().navigationTitle("IPA yuklash").toolbar { Button("Bekor qilish") { task?.cancel(); dismiss() } }
         }.onDisappear { task?.cancel() }
     }
     private func start() {
