@@ -7,10 +7,13 @@ extension Color {
     static let panel = Color(red:0.091,green:0.095,blue:0.106)
 }
 extension View {
-    func card() -> some View {
+    func card(_ pieces:[Frost] = []) -> some View {
         self.padding(17).frame(maxWidth:.infinity,alignment:.leading)
-            .background(Color.panel.opacity(0.93),in:RoundedRectangle(cornerRadius:21))
-            .overlay(RoundedRectangle(cornerRadius:21).stroke(LinearGradient(colors:[.white.opacity(0.17),.white.opacity(0.035)],startPoint:.topLeading,endPoint:.bottomTrailing)))
+            .frost(pieces)
+            .background {
+                RoundedRectangle(cornerRadius:21).fill(Color.panel.opacity(0.93))
+                    .overlay(RoundedRectangle(cornerRadius:21).stroke(LinearGradient(colors:[.white.opacity(0.17),.white.opacity(0.035)],startPoint:.topLeading,endPoint:.bottomTrailing)))
+            }
     }
 }
 
@@ -46,7 +49,7 @@ struct Intro: View {
                 Button(network ? "Ortga" : review ? "Yopish" : "Rad etish") {
                     if network { network = false } else if review { dismiss() } else { declined = true }
                 }.frame(maxWidth:.infinity).padding(.vertical,14).overlay(RoundedRectangle(cornerRadius:14).stroke(.gray))
-                Button(network ? (review ? "Yopish" : "Boshlash") : (review ? "Keyingi" : "Roziman")) {
+                Button(network ? (review ? "Yopish" : "Davom etish") : (review ? "Keyingi" : "Roziman")) {
                     if !network { network = true } else if review { dismiss() } else { accepted = true }
                 }.frame(maxWidth:.infinity).padding(.vertical,14).background(Color.coral,in:RoundedRectangle(cornerRadius:14))
             }.font(.headline).foregroundStyle(.white)
@@ -70,6 +73,7 @@ struct Look: View {
     var body: some View {
         ScrollView {
             VStack(spacing:16) {
+                WinterCard()
                 HStack {
                     if let img = UIImage(data:wallpaper) {
                         Image(uiImage:img).resizable().scaledToFill().frame(width:62,height:94).clipped().cornerRadius(10)
@@ -129,11 +133,11 @@ struct SignedApps:View {
                         Text(String(entries.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
                     }
                 }
-                ForEach(entries,id:\.self) { url in
-                    OutputCard(url:url,install:install).modifier(LiftIn(delay:url == entries.first ? 0 : 0.07))
+                ForEach(Array(entries.enumerated()),id:\.element) { index,url in
+                    OutputCard(url:url,pieces:Frost.card(index),install:install).modifier(LiftIn(delay:url == entries.first ? 0 : 0.07))
                 }
             }.padding(18)
-        }.background(Color.ink).refreshable {
+        }.background(Backdrop()).overlay { Snowfall() }.refreshable {
             entries = (try? loadOutputs()) ?? entries
         }.overlay { if entries.isEmpty { ContentUnavailableView("IPA topilmadi",systemImage:"tray",description:Text(issue.isEmpty ? "Imzolangan fayllar shu yerda ko‘rinadi." : issue)) } }
         .navigationTitle("Ilovalar")

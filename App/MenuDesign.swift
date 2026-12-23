@@ -48,13 +48,17 @@ struct MenuLine: View {
 
 struct MenuBlock<Content: View>: View {
     let title:String
+    var pieces:[Frost] = []
     @ViewBuilder let content: () -> Content
     var body: some View {
         VStack(alignment:.leading,spacing:9) {
             Text(title.uppercased()).font(.caption.bold()).tracking(1.7).foregroundStyle(.secondary).padding(.leading,9)
             VStack(spacing:0) { content() }.padding(.horizontal,15).padding(.vertical,3)
-                .background(Color.panel,in:RoundedRectangle(cornerRadius:23))
-                .overlay(RoundedRectangle(cornerRadius:23).stroke(.white.opacity(0.08)))
+                .frost(pieces)
+                .background {
+                    RoundedRectangle(cornerRadius:23).fill(Color.panel)
+                        .overlay(RoundedRectangle(cornerRadius:23).stroke(.white.opacity(0.08)))
+                }
         }
     }
 }

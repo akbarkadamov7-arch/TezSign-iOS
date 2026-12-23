@@ -54,13 +54,13 @@ struct InstallPanel: View {
                 }
                 Section("Mahalliy o‘rnatish · Sinov") {
                     Label("IPA iPhone’da qoladi",systemImage: "lock.shield.fill")
-                    Text("Install bosilganda api.palera.in saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
+                    Text("«O‘rnatish» bosilganda api.palera.in saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
                     Text("Internet kerak. iOS mahalliy manzilni rad qilishi mumkin.").font(.footnote).foregroundStyle(.secondary)
                     Toggle("Manifest uchun ma’lumot yuborishga roziman", isOn: $approved)
                     Button {
                         do { try service.start(file) }
                         catch { service.fail(explain(error)) }
-                    } label: { Label("Install",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
+                    } label: { Label("O‘rnatish",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent).disabled(!approved || service.active)
                     if !service.status.isEmpty {
                         MeterView(label: service.failure ? "Xatolik" : service.percent == 100 ? "IPA uzatildi" : "O‘rnatish",percent: service.percent)
@@ -118,7 +118,7 @@ struct FileBrowser: View {
         let values = try? u.resourceValues(forKeys: [.fileSizeKey,.contentModificationDateKey])
         return HStack {
             if editing { Image(systemName: selected.contains(u) ? "checkmark.circle.fill" : "circle") }
-            GlyphTile.file(u)
+            FileIcon(url:u)
             VStack(alignment: .leading) {
                 Text(u.lastPathComponent).font(.subheadline.bold()).lineLimit(1).truncationMode(.middle).foregroundStyle(.primary)
                 Text((u.hasDirectoryPath ? "Papka" : ByteCountFormatter.string(fromByteCount: Int64(values?.fileSize ?? 0), countStyle: .file)) + "  ·  " + (values?.contentModificationDate?.formatted(date: .numeric,time: .shortened) ?? "")).font(.caption).foregroundStyle(.secondary)
@@ -134,7 +134,9 @@ struct FileBrowser: View {
                 Text("Boshqa").tag(2)
             }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(editing)
             Section {
-            ForEach(visibleFiles,id:\.self) { u in
+            let files = visibleFiles
+            ForEach(files,id:\.self) { u in
+                Group {
                 if editing {
                     Button { if selected.contains(u) { selected.remove(u) } else { selected.insert(u) } } label: { row(u) }
                 } else if u.hasDirectoryPath && u.pathExtension == "app" && !directApp {
@@ -153,15 +155,16 @@ struct FileBrowser: View {
                         Button("O‘chirish", role: .destructive) { selected = [u]; confirm = true }
                     } label: { row(u) }
                 }
-            }.listRowBackground(Color.panel)
-            if visibleFiles.isEmpty && !list.isEmpty { Text("Fayl topilmadi").foregroundStyle(.secondary) }
+                }.listRowBackground(FrostRow(first:u == files.first,last:u == files.last))
+            }
+            if files.isEmpty && !list.isEmpty { Text("Fayl topilmadi").foregroundStyle(.secondary) }
             } header: {
                 HStack {
                     Text(folder == URL.documentsDirectory ? "Shu iPhone’da" : folder.lastPathComponent)
                     Text(String(visibleFiles.count)).font(.caption.bold()).padding(6).background(.quaternary,in:Circle())
                 }.font(.headline).foregroundStyle(.white).textCase(nil)
             }
-        }.animation(reduce ? nil : .snappy,value:scope).listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Color.ink)
+        }.animation(reduce ? nil : .snappy,value:scope).listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Backdrop()).overlay { Snowfall() }
         .overlay { if list.isEmpty { Button("＋  Import") { add(folder) }.buttonStyle(.borderedProminent) } }
         .navigationTitle(folder == URL.documentsDirectory ? "Fayllar" : folder.lastPathComponent)
         .searchable(text: $query, prompt: "Qidirish")

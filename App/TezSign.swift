@@ -6,17 +6,23 @@ import Security
 struct TezSignApp: App {
     @AppStorage("type19") private var type = 1
     @AppStorage("accepted16") private var accepted = false
+    @AppStorage("guided24") private var guided = false
     @AppStorage("accent16") private var color = 0
+    /// Shartlar yoki qo‘llanma ochiq payt kelgan fayl: bosh ekran ochilganda import qilinadi.
+    @State private var waiting: URL?
     var body: some Scene {
         WindowGroup {
             Group {
-                if accepted { Home() } else { Intro() }
-            }.fontDesign(TypePicker.styles.indices.contains(type) ? TypePicker.styles[type] : .default).tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
+                if !accepted { Intro().onOpenURL { waiting = $0 } }
+                else if !guided { Guide { guided = true }.onOpenURL { waiting = $0 } }
+                else { Home(waiting:$waiting) }
+            }.modifier(WinterScope()).fontDesign(TypePicker.styles.indices.contains(type) ? TypePicker.styles[type] : .default).tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
         }
     }
 }
 
 struct Home: View {
+    @Binding var waiting: URL?
     @State private var tab = 0
     @State private var picking: SelectionKind?
     @State private var meter: SignMeter?
@@ -44,6 +50,7 @@ struct Home: View {
     @State private var downloading = false
     @State private var updatingSelf = false
     @Environment(\.accessibilityReduceMotion) var reduce
+    @Environment(\.winter) private var winter
     @State private var bytes: Int64 = 0
     private let fm = FileManager.default
 
@@ -73,9 +80,9 @@ struct Home: View {
             NavigationStack {
                 ScrollView {
                     VStack(spacing:21) {
-                        MenuBlock(title:"Asosiy") {
+                        MenuBlock(title:"Asosiy",pieces:[.topLeft,.topRightDust]) {
                             NavigationLink { Look() } label: {
-                                MenuLine("Mavzu","Rang va shrift","paintpalette")
+                                MenuLine("Mavzu",winter ? "Qishki, rang va shrift" : "Rang va shrift","paintpalette")
                             }
                             Divider().padding(.leading,45)
                             NavigationLink {
@@ -97,7 +104,7 @@ struct Home: View {
                             Divider().padding(.leading,45)
                             NavigationLink { ActivityLog() } label: { MenuLine("Imzolash jurnali","","clock.arrow.circlepath") }
                         }
-                        MenuBlock(title:"Fayllar") {
+                        MenuBlock(title:"Fayllar",pieces:[.topRight,.bottomLeftDust]) {
                             NavigationLink { FilePreferences() } label: {
                                 MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder")
                             }
@@ -106,18 +113,22 @@ struct Home: View {
                             Divider().padding(.leading,45)
                             Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down") }
                         }
-                        MenuBlock(title:"TezSign") {
+                        MenuBlock(title:"TezSign",pieces:[.topLeftDust,.bottomRightDust]) {
                             Button { updatingSelf = true } label: {
                                 MenuLine("TezSign’ni yangilash","Yangi IPA faylidan","arrow.triangle.2.circlepath")
                             }
+                            Divider().padding(.leading,45)
+                            NavigationLink { Guide(review:true) } label: { MenuLine("Qo‘llanma","Import, sertifikat, ikkinchi nusxa","book") }
+                            Divider().padding(.leading,45)
+                            NavigationLink { CommunityPage() } label: { MenuLine("Hamjamiyat",CommunityLinks.summary,"person.2") }
                             Divider().padding(.leading,45)
                             NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield") }
                             Divider().padding(.leading,45)
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
-                        Text("TezSign 2.3").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.4").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(.plain).padding(.horizontal,20).padding(.vertical,12)
-                }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
+                }.background(Backdrop()).overlay { Snowfall() }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar",systemImage:"gearshape") }.tag(2)
         }
         .sensoryFeedback(.selection,trigger:tab)
@@ -131,6 +142,7 @@ struct Home: View {
             reload()
             do { items = try StoredApp.load(); cert = try Credentials.read()?.name ?? "" }
             catch { self.error = explain(error) }
+            if let url = waiting { waiting = nil; openIncoming(url) }
         }
 
         .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
@@ -157,17 +169,20 @@ struct Home: View {
         .sheet(isPresented: $showingInstall) {
             if let installFile { InstallPanel(file: installFile, service: service) }
         }
-        .onOpenURL { url in
-            guard url.isFileURL, !busy, !updatingSelf else { return }
-            kind = url.pathExtension.lowercased()
-            guard ["ipa","tipa","mobileprovision","p12","dylib"].contains(kind) else { return }
-            tab = ["mobileprovision","p12"].contains(kind) ? 2 : 0
-            if kind == "tipa" { kind = "ipa" }
-            receive(url)
-        }
+        .onOpenURL { openIncoming($0) }
         .alert("TezSign", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
             Button("Yopish") { error = "" }
         } message: { Text(error) }
+    }
+
+    /// Boshqa ilovadan ochilgan fayl.
+    private func openIncoming(_ url: URL) {
+        guard url.isFileURL, !busy, !updatingSelf else { return }
+        kind = url.pathExtension.lowercased()
+        guard ["ipa","tipa","mobileprovision","p12","dylib"].contains(kind) else { return }
+        tab = ["mobileprovision","p12"].contains(kind) ? 2 : 0
+        if kind == "tipa" { kind = "ipa" }
+        receive(url)
     }
 
     private var certificatePage: some View {

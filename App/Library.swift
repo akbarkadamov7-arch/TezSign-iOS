@@ -147,6 +147,7 @@ struct AppTile: View {
                 }
             }
         }.frame(width: side,height: side).clipShape(RoundedRectangle(cornerRadius: side*0.225,style: .continuous))
+        .modifier(IconCap(side: side))
     }
 }
 

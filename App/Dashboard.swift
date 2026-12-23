@@ -9,11 +9,17 @@ struct Dashboard: View {
     let delete: (StoredApp) -> Void
     @State private var pending: StoredApp?
     @Environment(\.accessibilityReduceMotion) var reduce
+    @Environment(\.winter) private var winter
     var body: some View {
         ScrollView {
             VStack(alignment: .leading,spacing: 20) {
                 HStack(spacing: 10) {
-                    Text("Loyihalar").font(.largeTitle.bold())
+                    if winter {
+                        Image("Wordmark").resizable().frame(width:196,height:66).padding(.leading,-7).padding(.vertical,-9)
+                            .accessibilityLabel("TezSign").accessibilityAddTraits(.isHeader)
+                    } else {
+                        Text("Loyihalar").font(.largeTitle.bold())
+                    }
                     Spacer()
                     Button(action:add) {
                         Image(systemName:"plus").font(.title2.weight(.semibold))
@@ -21,6 +27,7 @@ struct Dashboard: View {
                     }.buttonStyle(SpringPress()).foregroundStyle(.tint)
                         .accessibilityLabel("IPA yoki TIPA import qilish")
                 }
+                if winter { ImportHero(add:add) }
                 HStack {
                     Text("Ish maydoni").font(.title3.bold())
                     Text(String(items.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
@@ -51,17 +58,19 @@ struct Dashboard: View {
                             }
                             if app.id != items.last?.id { Divider().padding(.leading,81) }
                         }
-                    }.background(Color.panel.opacity(0.94),in:RoundedRectangle(cornerRadius:22))
+                    }.frost([.topLeft,.topRightDust,.bottomRightDust])
+                        .background(Color.panel.opacity(0.94),in:RoundedRectangle(cornerRadius:22))
                 }
             }.padding(18)
         }.background {
-            Color.ink.ignoresSafeArea()
+            Backdrop()
             if let image = UIImage(data:wallpaper) {
                 GeometryReader { geo in
                     Image(uiImage:image).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height).clipped().opacity(0.5)
                 }.allowsHitTesting(false)
             }
         }
+        .overlay { Snowfall() }
         .animation(reduce ? nil : .spring(duration: 0.4),value: items.map(\.id))
         .alert("Asl IPA va sozlamalari o‘chirilsinmi?",isPresented: Binding(get: { pending != nil },set: { if !$0 { pending = nil } }),presenting: pending) { app in
             Button("O‘chirish",role: .destructive) { delete(app) }
@@ -85,6 +94,7 @@ struct AppEditor: View {
     @State private var confirm = false
     @State private var imageError = ""
     @Environment(\.dismiss) var dismiss
+    @Environment(\.winter) private var winter
     private func startSigning() {
         guard save(job) else { return }
         var request = job
@@ -92,6 +102,11 @@ struct AppEditor: View {
         if request.identifier == app.originalID { request.identifier = "" }
         request.displayTitle = job.title
         sign(request)
+    }
+
+    /// Bezak o‘chiq bo‘lsa nil: tizim ro‘yxati o‘z fonida qoladi.
+    private func rowBackground(first:Bool,last:Bool) -> FrostRow? {
+        winter ? FrostRow(first:first,last:last,base:Color(uiColor:.secondarySystemGroupedBackground)) : nil
     }
 
     private var settingsButton: some View {
@@ -113,6 +128,7 @@ struct AppEditor: View {
                 HStack(spacing:14) {
                     settingsButton.buttonStyle(.glass)
                     signButton.buttonStyle(.glassProminent)
+                        .overlay { FrostLayer(pieces:[.button]).padding(.leading,14) }
                 }
             }
         } else {
@@ -135,7 +151,7 @@ struct AppEditor: View {
                         }
                         Spacer(minLength:0)
                     }.padding(.vertical,6)
-                }
+                }.listRowBackground(rowBackground(first:true,last:false))
                 if job.artwork != nil { Button("Asl logoni tiklash") { job.artwork = nil; photo = nil } }
                 if changing { ProgressView() }
                 if !imageError.isEmpty { Text(imageError).foregroundStyle(.orange) }
@@ -144,6 +160,7 @@ struct AppEditor: View {
             Section {
                 Label(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert,systemImage:cert.isEmpty ? "exclamationmark.circle" : "checkmark.seal")
                     .font(.subheadline).fixedSize(horizontal:false,vertical:true)
+                    .listRowBackground(rowBackground(first:false,last:true))
             } header: { Text("Sertifikat") } footer: {
                 Text("Bundle ID profilga mos kelmasa, iOS o‘rnatishni rad qilishi mumkin.")
             }

@@ -21,6 +21,7 @@ extension View {
 
 struct OutputCard: View {
     let url:URL
+    var pieces:[Frost] = []
     let install:(URL)->Void
     @State private var app:StoredApp?
     @State private var expanded = false
@@ -44,7 +45,7 @@ struct OutputCard: View {
                     .frame(maxWidth:.infinity).padding(.vertical,12)
                     .background(.tint,in:Capsule())
             }.foregroundStyle(.white).buttonStyle(SpringPress())
-        }.card().task(id:url) {
+        }.card(pieces).task(id:url) {
             let file = url
             let data = await Task.detached(priority:.utility) { try? StoredApp.inspectPackage(file).0 }.value
             if !Task.isCancelled { app = data }

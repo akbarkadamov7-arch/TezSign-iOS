@@ -16,6 +16,8 @@ test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
 stage="$(mktemp -d)"
 swiftc App/UpdatePolicy.swift Tests/UpdateChecks.swift -o "$stage/update-checks"
 "$stage/update-checks"
+swiftc App/Season.swift Tests/SeasonChecks.swift -o "$stage/season-checks"
+"$stage/season-checks"
 xcodegen generate
 xcodebuild -project TezSign.xcodeproj -scheme TezSign -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$stage/Build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 mkdir "$stage/Payload"
