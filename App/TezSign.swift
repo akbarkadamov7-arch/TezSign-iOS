@@ -11,7 +11,8 @@ struct TezSignApp: App {
 
 struct Home: View {
     @State private var tab = 0
-    @State private var picking = false
+    @State private var picking: SelectionKind?
+    @State private var meter: SignMeter?
     @State private var kind = "ipa"
     @State private var cert = ""
     @State private var key: Data?
@@ -84,13 +85,15 @@ struct Home: View {
                         Button("Saqlash") {
                             guard let key, let profile else { return }
                             do {
-                                try Credentials(key: key, profile: profile, password: password, name: keyName).save()
+                                let candidate = Credentials(key: key, profile: profile, password: password, name: keyName)
+                                try candidate.inspect()
+                                try candidate.save()
                                 cert = keyName
                                 clearDraft()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = explain(error) }
                         }.disabled(key == nil || profile == nil)
                     }
-                    Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol imzolash vaqtida tekshiriladi.")
+                    Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol va profil saqlashdan oldin tekshiriladi.")
                         .font(.footnote).foregroundStyle(.secondary)
                             }.navigationTitle("Sertifikat")
                         }
@@ -110,27 +113,29 @@ struct Home: View {
                             Text("Tizim").tag(2)
                         }
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.4").foregroundStyle(.secondary)
+                        Text("TezSign 1.5").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)
         }
         .disabled(busy)
         .overlay {
-            if busy { ProgressView("Ishlanmoqda…").padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)) }
+            if let meter { SigningOverlay(meter: meter) }
+            else if busy { ProgressView("Ishlanmoqda…").padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18)) }
         }
         .onAppear {
             reload()
             do { items = try StoredApp.load(); cert = try Credentials.read()?.name ?? "" }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = explain(error) }
         }
         .preferredColorScheme(theme == 0 ? .dark : theme == 1 ? .light : nil)
         .animation(reduce ? nil : .spring(duration: 0.4), value: job?.ipa)
         .animation(reduce ? nil : .easeInOut(duration: 0.22), value: busy)
         .sensoryFeedback(.success, trigger: showingInstall)
-        .sheet(isPresented: $picking) {
-            ImportPanel { url in
-                picking = false
+        .sheet(item: $picking) { selection in
+            ImportPanel(kind: selection.id) { url in
+                picking = nil
+                kind = selection.id
                 if let url { receive(url, imported: true) }
             }
         }
@@ -169,7 +174,7 @@ struct Home: View {
 
     private func pick(_ type: String) {
         kind = type
-        picking = true
+        picking = SelectionKind(id: type)
     }
 
     private func receive(_ source: URL, imported: Bool = false) {
@@ -216,7 +221,7 @@ struct Home: View {
                     if type == "p12" { key = bytes; keyName = local.lastPathComponent }
                     else { profile = bytes; profileName = local.lastPathComponent }
                 }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = explain(error) }
         }
     }
 
@@ -232,7 +237,7 @@ struct Home: View {
             if job?.ipa == app.ipa { current = nil; job = nil }
             items.removeAll { $0.id == app.id }
             reload()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = explain(error) }
     }
 
     private func save(_ request: Job) -> Bool {
@@ -250,20 +255,29 @@ struct Home: View {
             try app.persist()
             items[index] = app
             return true
-        } catch { self.error = error.localizedDescription; return false }
+        } catch { self.error = explain(error); return false }
     }
 
     private func sign(_ request: Job) {
         busy = true
         Task { @MainActor in
-            defer { busy = false }
+            let tracker = SignMeter()
+            meter = tracker
+            let previous = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+            defer {
+                UIApplication.shared.isIdleTimerDisabled = previous
+                meter = nil
+                busy = false
+            }
             do {
-                installFile = try await Task.detached { try request.run() }.value
+                installFile = try await Task.detached { try request.run(meter: tracker) }.value
+                try? await Task.sleep(for: .milliseconds(380))
                 current = nil
                 showingInstall = true
                 reload()
                 tab = 1
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = tracker.snapshot.0 + "\n" + explain(error) }
         }
     }
 }

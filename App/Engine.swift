@@ -55,10 +55,13 @@ struct Job {
     var library: URL?
     var artwork: Data?
 
-    func run() throws -> URL {
+    func run(meter: SignMeter) throws -> URL {
+        meter.mark("Sertifikat va profil tekshirilmoqda",1)
         guard let credentials = try Credentials.read() else {
             throw Problem("Sozlamalarda sertifikat qo‘shing")
         }
+        try credentials.inspect(bundle: identifier.isEmpty ? nil : identifier)
+        meter.mark("IPA tekshirilmoqda",5)
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: root, withIntermediateDirectories: true,
@@ -67,6 +70,16 @@ struct Job {
         let archive = try Archive(url: ipa, accessMode: .read)
         var size: UInt64 = 0
         let limit: UInt64 = 8 << 30
+        var total: UInt64 = 0
+        for entry in archive where entry.path.hasPrefix("Payload/") {
+            guard entry.uncompressedSize <= limit - total else { throw Problem("Ochilgan IPA hajmi 8 GiB dan katta.") }
+            total += entry.uncompressedSize
+        }
+        guard total > 0 else { throw Problem("IPA ichida Payload papkasi bo‘sh yoki mavjud emas.") }
+        let required = Int64(total * 2)
+        if let free = try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity, free < required {
+            throw Problem("Bo‘sh joy yetmaydi. Taxminan " + ByteCountFormatter.string(fromByteCount: required,countStyle: .file) + " bo‘sh joy kerak.")
+        }
         for entry in archive {
             guard entry.path.hasPrefix("Payload/") else { continue }
             let parts = entry.path.components(separatedBy: "/")
@@ -83,9 +96,13 @@ struct Job {
                 try fm.createDirectory(at: target, withIntermediateDirectories: true)
             } else {
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                guard try archive.extract(entry, to: target) == entry.checksum else { throw Problem("IPA ichidagi fayl buzilgan") }
+                let unit = Progress(totalUnitCount: Int64(entry.uncompressedSize))
+                let offset = Double(size-entry.uncompressedSize) / Double(total)
+                meter.mark("IPA ochilmoqda", 6 + 36 * offset, 36 * Double(entry.uncompressedSize) / Double(total), unit)
+                guard try archive.extract(entry, to: target, bufferSize: 262144, progress: unit) == entry.checksum else { throw Problem("IPA ichidagi fayl buzilgan") }
             }
         }
+        meter.mark("Ilova ma’lumotlari tekshirilmoqda",42)
         let payload = root.appendingPathComponent("Payload")
         let apps = try fm.contentsOfDirectory(at: payload, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "app" }
@@ -99,6 +116,11 @@ struct Job {
         guard fm.isExecutableFile(atPath: exe.path) || fm.fileExists(atPath: exe.path) else {
             throw Problem("Ilova fayli topilmadi")
         }
+        if identifier.isEmpty {
+            guard let bid = info["CFBundleIdentifier"] as? String else { throw Problem("Bundle ID topilmadi.") }
+            try credentials.inspect(bundle: bid)
+        }
+        meter.mark("Ilova sozlanmoqda",46)
         if files {
             info["UIFileSharingEnabled"] = true
             info["LSSupportsOpeningDocumentsInPlace"] = true
@@ -107,6 +129,7 @@ struct Job {
         if let artwork { try StoredApp.applyIcon(artwork, app: app, info: &info) }
         try PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0).write(to: url)
         if let library {
+            meter.mark("Dylib ulanmoqda",49)
             let dir = app.appendingPathComponent("Frameworks")
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             let name = library.lastPathComponent
@@ -114,7 +137,7 @@ struct Job {
             let load = "@executable_path/Frameworks/" + name
             guard Zsign.injectDyLib(appExecutable: exe.path, with: load, weak: false),
                   Zsign.listDylibs(appExecutable: exe.path).contains(load) else {
-                throw Problem("Dylib ulanmadi")
+                throw Problem("Dylib ulanmadi. ARM64 kutubxonasini va ilovaga mosligini tekshiring.")
             }
         }
         let key = root.appendingPathComponent("key.p12")
@@ -123,15 +146,25 @@ struct Job {
         try credentials.profile.write(to: profile, options: .completeFileProtection)
         let embedded = app.appendingPathComponent("embedded.mobileprovision")
         if fm.fileExists(atPath: embedded.path) { try fm.removeItem(at: embedded) }
+        meter.mark("Kodga imzo qo‘yilmoqda",52)
         guard Zsign.sign(appPath: app.path, provisionPath: profile.path, p12Path: key.path,
                          p12Password: credentials.password, customIdentifier: identifier,
                          customName: title, completion: { _ in }) else {
-            throw Problem("Imzolash bajarilmadi. Parol va profilni tekshiring.")
+            throw Problem("ZSign imzo yarata olmadi. Aniq sabab qaytarilmadi. Shifrlanmagan IPA bilan, qo‘shimcha dylibsiz sinang.")
         }
         let temp = root.appendingPathComponent("signed.ipa")
-        try fm.zipItem(at: payload, to: temp, shouldKeepParent: true)
+        let packing = Progress(totalUnitCount: 0)
+        meter.mark("Imzolangan IPA yig‘ilmoqda",74,24,packing)
+        try fm.zipItem(at: payload, to: temp, shouldKeepParent: true,progress: packing)
+        meter.mark("Natija tekshirilmoqda",98)
+        let output = try Archive(url: temp,accessMode: .read)
+        let base = "Payload/" + app.lastPathComponent + "/"
+        guard output[base + "Info.plist"] != nil, output[base + binary] != nil,
+              output[base + "embedded.mobileprovision"] != nil, output[base + "_CodeSignature/CodeResources"] != nil
+        else { throw Problem("Yig‘ilgan IPA ichida imzo yoki profil topilmadi. Boshqa IPA bilan sinang.") }
         let result = URL.documentsDirectory.appendingPathComponent("TezSign-\(UUID().uuidString.prefix(8)).ipa")
         try fm.moveItem(at: temp, to: result)
+        meter.mark("Imzolandi",100)
         return result
     }
 }

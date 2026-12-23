@@ -2,7 +2,23 @@ import SwiftUI
 import UniformTypeIdentifiers
 import Security
 
+struct SelectionKind: Identifiable {
+    let id: String
+}
+
 struct ImportPanel: UIViewControllerRepresentable {
+    let kind: String
+    private var allowed: [UTType] {
+        if kind == "any" { return [.data] }
+        let tagged = UTType.types(tag: kind, tagClass: .filenameExtension, conformingTo: .data)
+        var types = tagged.filter { type in
+            ![UTType.data, .content, .archive, .item, .zip, .executable].contains(type)
+        }
+        if kind == "p12" { types.append(.pkcs12) }
+        if let own = UTType("uz.akbar.tezsign." + kind) { types.append(own) }
+        if types.isEmpty, let standard = UTType(filenameExtension: kind) { types.append(standard) }
+        return Array(Set(types))
+    }
     let callback: (URL?) -> Void
     class Delegate: NSObject, UIDocumentPickerDelegate {
         let done: (URL?) -> Void
@@ -12,7 +28,8 @@ struct ImportPanel: UIViewControllerRepresentable {
     }
     func makeCoordinator() -> Delegate { Delegate(callback) }
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let p = UIDocumentPickerViewController(forOpeningContentTypes: [.data, .content, .archive], asCopy: true)
+        let p = UIDocumentPickerViewController(forOpeningContentTypes: allowed, asCopy: true)
+        p.allowsMultipleSelection = false
         p.delegate = context.coordinator
         p.shouldShowFileExtensions = true
         return p
@@ -38,15 +55,18 @@ struct InstallPanel: View {
                     Toggle("Manifest uchun ma’lumot yuborishga roziman", isOn: $approved)
                     Button {
                         do { try service.start(file) }
-                        catch { service.status = error.localizedDescription }
+                        catch { service.fail(explain(error)) }
                     } label: { Label("Install",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).disabled(!approved)
+                    .buttonStyle(.borderedProminent).disabled(!approved || service.active)
                     if !service.status.isEmpty {
-                        Text(service.status)
-                        Button("To‘xtatish") { service.stop() }
+                        MeterView(label: service.failure ? "Xatolik" : service.percent == 100 ? "IPA uzatildi" : "O‘rnatish",percent: service.percent)
+                        Text(service.status).foregroundStyle(service.failure ? Color.orange : Color.primary).textSelection(.enabled)
+                        if service.active { Button("To‘xtatish",role: .destructive) { service.stop() } }
+                        Text("100% — fayl uzatish tugaganini bildiradi. iOS yakuniy natijani ilovaga qaytarmaydi.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.navigationTitle("O‘rnatish")
+            }.navigationTitle("O‘rnatish").interactiveDismissDisabled(service.active && service.percent < 100)
+            .onDisappear { service.stop() }
         }
     }
 }
@@ -157,3 +177,4 @@ struct FileBrowser: View {
         .alert("Xatolik", isPresented: Binding(get: { !error.isEmpty },set: { _ in error = "" })) { Button("OK") {} } message: { Text(error) }
     }
 }
+
