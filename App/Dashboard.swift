@@ -4,41 +4,33 @@ import PhotosUI
 struct Dashboard: View {
     @AppStorage("wall16") private var wallpaper = Data()
     let items: [StoredApp]
-    let cert: String
     let add: () -> Void
     let select: (StoredApp) -> Void
     let delete: (StoredApp) -> Void
-    @State private var searching = false
-    @State private var query = ""
     @State private var pending: StoredApp?
     @Environment(\.accessibilityReduceMotion) var reduce
-    var matches: [StoredApp] {
-        items.filter { query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) || $0.bundle.localizedCaseInsensitiveContains(query) }
-    }
     var body: some View {
         ScrollView {
             VStack(alignment: .leading,spacing: 20) {
                 HStack(spacing: 10) {
                     Text("Loyihalar").font(.largeTitle.bold())
                     Spacer()
-                    Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
-                        Image(systemName: searching ? "xmark" : "magnifyingglass")
-                            .font(.title3.weight(.medium)).frame(width:44,height:44)
-                            .contentTransition(reduce ? .identity : .symbolEffect(.replace))
-                    }.foregroundStyle(.tint).accessibilityLabel(searching ? "Qidiruvni yopish" : "Qidirish")
+                    Button(action:add) {
+                        Image(systemName:"plus").font(.title2.weight(.semibold))
+                            .frame(width:44,height:44).contentShape(Rectangle())
+                    }.buttonStyle(SpringPress()).foregroundStyle(.tint)
+                        .accessibilityLabel("IPA yoki TIPA import qilish")
                 }
-                ImportBanner(add:add)
                 HStack {
                     Text("Ish maydoni").font(.title3.bold())
-                    Text(String(matches.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
+                    Text(String(items.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
                 }
-                if searching { TextField("Nomi yoki Bundle ID",text: $query).textFieldStyle(.roundedBorder) }
-                if matches.isEmpty {
-                    ContentUnavailableView(items.isEmpty ? "IPA tanlang" : "Ilova topilmadi",systemImage: "square.stack.3d.up",
-                        description: Text(items.isEmpty ? "Import qilingan ilovalar shu yerda saqlanadi." : "Boshqa nom kiriting."))
+                if items.isEmpty {
+                    ContentUnavailableView("Loyihalar yo‘q",systemImage:"square.stack.3d.up",
+                        description: Text("IPA tanlash uchun yuqoridagi + tugmasini bosing."))
                 } else {
                     LazyVStack(spacing: 0) {
-                        ForEach(matches) { app in
+                        ForEach(items) { app in
                             HStack(spacing: 11) {
                                 AppTile(png: app.artwork ?? app.originalIcon,side: 55)
                                 VStack(alignment: .leading,spacing: 4) {
@@ -49,7 +41,7 @@ struct Dashboard: View {
                                 Spacer(minLength: 0)
                                 Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.tint)
                                     .frame(width:24,height:32)
-                            }.padding(.horizontal,15).padding(.vertical,13).modifier(LiftIn(delay:app.id == matches.first?.id ? 0 : 0.07)).contentShape(Rectangle()).onTapGesture { select(app) }
+                            }.padding(.horizontal,15).padding(.vertical,13).modifier(LiftIn(delay:app.id == items.first?.id ? 0 : 0.07)).contentShape(Rectangle()).onTapGesture { select(app) }
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
                             .accessibilityAction { select(app) }
                             .contextMenu {
@@ -57,7 +49,7 @@ struct Dashboard: View {
                                 ShareLink(item: app.ipa) { Label("Asl IPA’ni ulashish",systemImage: "square.and.arrow.up") }
                                 Button("O‘chirish",systemImage: "trash",role: .destructive) { pending = app }
                             }
-                            if app.id != matches.last?.id { Divider().padding(.leading,81) }
+                            if app.id != items.last?.id { Divider().padding(.leading,81) }
                         }
                     }.background(Color.panel.opacity(0.94),in:RoundedRectangle(cornerRadius:22))
                 }
@@ -70,7 +62,6 @@ struct Dashboard: View {
                 }.allowsHitTesting(false)
             }
         }
-        .animation(reduce ? nil : .snappy,value: searching)
         .animation(reduce ? nil : .spring(duration: 0.4),value: items.map(\.id))
         .alert("Asl IPA va sozlamalari o‘chirilsinmi?",isPresented: Binding(get: { pending != nil },set: { if !$0 { pending = nil } }),presenting: pending) { app in
             Button("O‘chirish",role: .destructive) { delete(app) }

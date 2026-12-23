@@ -49,7 +49,7 @@ struct Home: View {
         ZStack {
             if tab == 0 {
             NavigationStack {
-                Dashboard(items: items,cert: cert,add: { pick("ipa") },select: openApp,delete: erase)
+                Dashboard(items: items,add: { pick("ipa") },select: openApp,delete: erase)
                     .navigationDestination(item: $current) { app in
                         if let job {
                             AppEditor(app: app,job: Binding(get: { self.job ?? job },set: { self.job = $0 }),
@@ -147,7 +147,7 @@ struct Home: View {
                             Divider().padding(.leading,45)
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
-                        Text("TezSign 2.2").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.2.1").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(SpringPress()).padding(17)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
