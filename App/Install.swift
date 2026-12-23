@@ -22,9 +22,8 @@ final class LocalInstall: ObservableObject {
         status = ""
     }
 
-    func start(_ file: URL, identity: SecIdentity, host: String) throws {
+    func start(_ file: URL) throws {
         stop()
-        guard host == "localhost" || host == "127.0.0.1" else { throw Problem("Mahalliy manzil kerak") }
         let zip = try Archive(url: file, accessMode: .read)
         guard let entry = zip.first(where: {
             let p = $0.path.components(separatedBy: "/")
@@ -35,24 +34,21 @@ final class LocalInstall: ObservableObject {
         guard let info = try PropertyListSerialization.propertyList(from: raw, format: nil) as? [String:Any],
               let bid = info["CFBundleIdentifier"] as? String,
               let version = info["CFBundleVersion"] as? String,
-              let local = sec_identity_create(identity) else { throw Problem("IPA yoki TLS sertifikati mos emas") }
-        let title = info["CFBundleDisplayName"] as? String ?? bid
-        let tls = NWProtocolTLS.Options()
-        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, local)
-        let params = NWParameters(tls: tls)
+              bid.range(of: "^[A-Za-z0-9-][A-Za-z0-9.-]{0,254}$",options: .regularExpression) != nil,
+              !bid.contains(".."),
+              version.range(of: "^[A-Za-z0-9-][A-Za-z0-9.-]{0,63}$",options: .regularExpression) != nil
+        else { throw Problem("Bundle ID yoki versiya mos emas") }
+        let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
         let server = try NWListener(using: params)
         let token = UUID().uuidString
         let prefix = "/\(token)/"
-        server.newConnectionHandler = { [weak server] c in
-            guard let port = server?.port else { c.cancel(); return }
-            let url = "https://\(host):\(port.rawValue)\(prefix)app.ipa"
-            let item: [String:Any] = ["assets":[["kind":"software-package","url":url]],
-                "metadata":["bundle-identifier":bid,"bundle-version":version,"kind":"software","title":title]]
-            guard let manifest = try? PropertyListSerialization.data(fromPropertyList: ["items":[item]], format: .xml, options: 0)
-            else { c.cancel(); return }
-            c.start(queue: self.queue)
-            Self.receive(c, Data(), prefix, manifest, file)
+        let networkQueue = queue
+        server.newConnectionHandler = { [weak self] c in
+            c.start(queue: networkQueue)
+            Self.receive(c, Data(), prefix, file) { [weak self] in
+                DispatchQueue.main.async { self?.status = "iOS IPA faylini iPhone ichidan o‘qiyapti." }
+            }
         }
         server.stateUpdateHandler = { [weak self, weak server] state in
             DispatchQueue.main.async {
@@ -60,15 +56,32 @@ final class LocalInstall: ObservableObject {
                 switch state {
                 case .ready:
                     guard let port = server.port else { return }
-                    var link = URLComponents()
-                    link.scheme = "itms-services"
-                    link.host = ""
-                    link.queryItems = [URLQueryItem(name: "action", value: "download-manifest"),
-                        URLQueryItem(name: "url", value: "https://\(host):\(port.rawValue)\(prefix)manifest.plist")]
-                    guard let url = link.url else { self.stop(); return }
-                    UIApplication.shared.open(url) { ok in
-                        if !ok { self.stop() }
-                        self.status = ok ? "So‘rov iOS’ga yuborildi. O‘rnatishni tasdiqlang va ilovani ochiq tuting." : "iOS so‘rovni ochmadi."
+                    let remote = "https://install.tezstore.uz/v1/\(port.rawValue)/\(token)/\(bid)/\(version)/manifest.plist"
+                    guard let manifest = URL(string: remote) else { self.stop(); return }
+                    Task { @MainActor in
+                        do {
+                            var request = URLRequest(url: manifest, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+                            request.httpMethod = "GET"
+                            let (data,response) = try await URLSession.shared.data(for: request)
+                            guard self.listener === server else { return }
+                            let expected = "http://127.0.0.1:\(port.rawValue)\(prefix)app.ipa"
+                            guard (response as? HTTPURLResponse)?.statusCode == 200, response.url == manifest,
+                                  let plist = try PropertyListSerialization.propertyList(from: data,format: nil) as? [String:Any],
+                                  let items = plist["items"] as? [[String:Any]], items.count == 1,
+                                  let assets = items[0]["assets"] as? [[String:String]], assets.count == 1,
+                                  assets[0]["url"] == expected,
+                                  let url = URL(string: "itms-services://?action=download-manifest&url=" + remote) else {
+                                throw Problem("Manifest javobi mos emas")
+                            }
+                            let ok = await UIApplication.shared.open(url)
+                            guard self.listener === server else { return }
+                            if !ok { self.stop() }
+                            self.status = ok ? "iOS so‘rovni oldi. Tasdiqlang va TezSign’ni ochiq tuting." : "iOS so‘rovni ochmadi."
+                        } catch {
+                            guard self.listener === server else { return }
+                            self.stop()
+                            self.status = "install.tezstore.uz bilan ulanish xatosi. " + error.localizedDescription
+                        }
                     }
                 case .failed(let e): self.stop(); self.status = e.localizedDescription
                 default: break
@@ -77,37 +90,31 @@ final class LocalInstall: ObservableObject {
         }
         listener = server
         background = UIApplication.shared.beginBackgroundTask { [weak self] in self?.stop() }
-        let end = DispatchWorkItem { [weak self] in self?.stop() }
+        let end = DispatchWorkItem { [weak self] in self?.stop(); self?.status = "Vaqt tugadi. Qayta urinib ko‘ring." }
         expiry = end
         DispatchQueue.main.asyncAfter(deadline: .now()+300, execute: end)
         status = "Tayyorlanmoqda…"
         server.start(queue: queue)
     }
 
-    private static func receive(_ c: NWConnection, _ previous: Data, _ prefix: String, _ manifest: Data, _ file: URL) {
+    private static func receive(_ c: NWConnection, _ previous: Data, _ prefix: String, _ file: URL, started: @escaping () -> Void) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, done, err in
             guard let data, err == nil else { c.cancel(); return }
             let all = previous + data
             guard all.count <= 16384, let text = String(data: all, encoding: .utf8) else { c.cancel(); return }
             guard text.contains("\r\n\r\n") else {
-                if done { c.cancel() } else { receive(c, all, prefix, manifest, file) }
+                if done { c.cancel() } else { receive(c, all, prefix, file, started: started) }
                 return
             }
             let parts = text.components(separatedBy: "\r\n")[0].components(separatedBy: " ")
             guard parts.count == 3, ["GET","HEAD"].contains(parts[0]) else { c.cancel(); return }
-            let plist = parts[1] == prefix+"manifest.plist"
-            guard plist || parts[1] == prefix+"app.ipa" else { c.cancel(); return }
-            let handle = plist ? nil : try? FileHandle(forReadingFrom: file)
-            var count = UInt64(manifest.count)
-            if !plist {
-                guard let handle, let total = try? handle.seekToEnd() else { c.cancel(); return }
-                count = total
-            }
+            guard parts[1] == prefix+"app.ipa", let handle = try? FileHandle(forReadingFrom: file),
+                  let count = try? handle.seekToEnd(), count > 0 else { c.cancel(); return }
             var start: UInt64 = 0
             var end = count - 1
             var code = "200 OK"
             var extra = ""
-            if !plist, let line = text.lowercased().components(separatedBy: "\r\n").first(where: { $0.hasPrefix("range: bytes=") }) {
+            if let line = text.lowercased().components(separatedBy: "\r\n").first(where: { $0.hasPrefix("range: bytes=") }) {
                 let range = line.dropFirst(13).components(separatedBy: "-")
                 guard range.count == 2, let low = UInt64(range[0]) else { c.cancel(); return }
                 start = low
@@ -116,14 +123,14 @@ final class LocalInstall: ObservableObject {
                 code = "206 Partial Content"
                 extra = "Content-Range: bytes \(start)-\(end)/\(count)\r\n"
             }
-            do { try handle?.seek(toOffset: start) } catch { c.cancel(); return }
+            do { try handle.seek(toOffset: start) } catch { c.cancel(); return }
             let length = end-start+1
-            let mime = plist ? "text/xml" : "application/octet-stream"
+            let mime = "application/octet-stream"
             let header = "HTTP/1.1 \(code)\r\nContent-Type: \(mime)\r\nContent-Length: \(length)\r\n\(extra)Accept-Ranges: bytes\r\nConnection: close\r\n\r\n"
             c.send(content: Data(header.utf8), completion: .contentProcessed { error in
                 if error != nil || parts[0] == "HEAD" { c.cancel(); return }
-                if let handle { stream(c,handle,length) }
-                else { c.send(content: manifest, completion: .contentProcessed { _ in c.cancel() }) }
+                started()
+                stream(c,handle,length)
             })
         }
     }

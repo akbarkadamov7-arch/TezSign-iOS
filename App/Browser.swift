@@ -23,68 +23,28 @@ struct ImportPanel: UIViewControllerRepresentable {
 struct InstallPanel: View {
     let file: URL
     @ObservedObject var service: LocalInstall
-    @Binding var identity: SecIdentity?
-    @AppStorage("tlsHost") var host = "localhost"
-    @State private var picking = false
-    @State private var password = ""
-    @State private var data: Data?
-    @State private var message = ""
     var body: some View {
         NavigationStack {
             Form {
-                Section("Imzolangan IPA") {
+                Section("IPA") {
                     Text(file.lastPathComponent)
                     ShareLink(item: file) { Label("Ulashish", systemImage: "square.and.arrow.up") }
                 }
-                Section("Mahalliy HTTPS") {
-                    Text("iOS ishonadigan, tanlangan manzilga mos TLS server sertifikati kerak. Bu ilova imzolash sertifikatidan alohida. IPA iPhone ichida qoladi.").font(.footnote)
-                    Picker("Manzil", selection: $host) {
-                        Text("localhost").tag("localhost")
-                        Text("127.0.0.1").tag("127.0.0.1")
+                Section("Mahalliy o‘rnatish · Sinov") {
+                    Label("IPA iPhone’da qoladi",systemImage: "lock.shield.fill")
+                    Text("Install bosilganda install.tezstore.uz saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
+                    Text("Internet kerak. iOS mahalliy manzilni rad qilishi mumkin.").font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        do { try service.start(file) }
+                        catch { service.status = error.localizedDescription }
+                    } label: { Label("Install",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    if !service.status.isEmpty {
+                        Text(service.status)
+                        Button("Yopish va to‘xtatish") { service.stop() }
                     }
-                    if identity == nil {
-                        Button(data == nil ? "TLS .p12 tanlash" : "TLS fayli tanlandi") { picking = true }
-                        SecureField("TLS paroli", text: $password)
-                    } else {
-                        Button("TLS sertifikatini almashtirish") { service.stop(); identity = nil; data = nil }
-                    }
-                }
-                Button {
-                    do {
-                        if identity == nil, let data {
-                            var items: CFArray?
-                            let options = [kSecImportExportPassphrase as String:password] as CFDictionary
-                            guard SecPKCS12Import(data as CFData, options, &items) == errSecSuccess,
-                                let entry = (items as? [[String:Any]])?.first,
-                                let obj = entry[kSecImportItemIdentity as String] else { throw Problem("TLS paroli yoki P12 xato") }
-                            identity = (obj as! SecIdentity)
-                            password = ""
-                            self.data = nil
-                        }
-                        guard let identity else { throw Problem("TLS sertifikatini tanlang") }
-                        message = ""
-                        try service.start(file, identity: identity, host: host)
-                    } catch { message = error.localizedDescription }
-                } label: { Label("Install", systemImage: "arrow.down.app.fill") }
-                if !message.isEmpty { Text(message).foregroundStyle(.orange) }
-                if !service.status.isEmpty {
-                    Text(service.status)
-                    Button("To‘xtatish") { service.stop() }
                 }
             }.navigationTitle("O‘rnatish")
-            .sheet(isPresented: $picking) {
-                ImportPanel { url in
-                    picking = false
-                    guard let url else { return }
-                    do {
-                        guard url.pathExtension.lowercased() == "p12",
-                              let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 4194304 else { throw Problem("TLS .p12 tanlang") }
-                        data = try Data(contentsOf: url)
-                        try? FileManager.default.removeItem(at: url)
-                        message = ""
-                    } catch { message = error.localizedDescription }
-                }
-            }
         }
     }
 }

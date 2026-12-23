@@ -28,7 +28,7 @@ struct Home: View {
     @State private var revision = 0
     @State private var installFile: URL?
     @State private var showingInstall = false
-    @State private var identity: SecIdentity?
+
     @StateObject private var service = LocalInstall()
     @AppStorage("theme") var theme = 0
     @AppStorage("game") var game = false
@@ -110,7 +110,7 @@ struct Home: View {
                             Text("Tizim").tag(2)
                         }
                         LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.2").foregroundStyle(.secondary)
+                        Text("TezSign 1.3").foregroundStyle(.secondary)
                     }
                 }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar", systemImage: "gearshape") }.tag(2)
@@ -135,7 +135,7 @@ struct Home: View {
             }
         }
         .sheet(isPresented: $showingInstall) {
-            if let installFile { InstallPanel(file: installFile, service: service, identity: $identity) }
+            if let installFile { InstallPanel(file: installFile, service: service) }
         }
         .onOpenURL { url in
             guard url.isFileURL, !busy else { return }
