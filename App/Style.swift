@@ -76,7 +76,7 @@ struct Dock: View {
                     Button { selection = ids[i] } label: {
                         VStack(spacing:4) {
                             Image(systemName:icons[i]).font(.title3).scaleEffect(on && !reduce ? 1.12 : 1)
-                            Text(names[i]).font(.system(size:10,weight:.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(names[i]).font(.system(size:11,weight:.bold)).lineLimit(1).minimumScaleFactor(0.7)
                         }.frame(maxWidth:.infinity,minHeight:51)
                             .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.white))
                             .background {
@@ -146,7 +146,7 @@ struct Look: View {
                     }
                 }.card()
                 VStack(alignment:.leading,spacing:16) {
-                    Text("Aksent rangi").font(.headline)
+                    Label("Aksent rangi",systemImage:"paintpalette.fill").font(.headline)
                     HStack {
                         ForEach(Self.colors.indices,id:\.self) { i in
                             Button { color = i } label: {
@@ -155,6 +155,7 @@ struct Look: View {
                         }
                     }.frame(height:42)
                 }.card()
+                TypePicker()
                 Text(problem).foregroundStyle(.orange)
             }.padding(18)
         }.background(Color.ink).navigationTitle("Ilova mavzusi").navigationBarTitleDisplayMode(.inline)
@@ -182,15 +183,15 @@ struct SignedApps:View {
     var body: some View {
         List(entries,id:\.self) { url in
             VStack(alignment:.leading,spacing:10) {
-                Label(url.lastPathComponent,systemImage:"app.badge.checkmark").font(.headline)
+                HStack(spacing:12) { GlyphTile.file(url); Text(url.lastPathComponent).font(.headline) }
                 HStack {
-                    Button("O‘rnatish") { install(url) }.buttonStyle(.borderedProminent)
+                    Button("O‘rnatish",systemImage:"arrow.down.circle.fill") { install(url) }.buttonStyle(.borderedProminent)
                     ShareLink(item:url).buttonStyle(.bordered)
                 }
             }.padding(.vertical,6)
         }.overlay { if entries.isEmpty { ContentUnavailableView("IPA topilmadi",systemImage:"tray",description:Text(issue.isEmpty ? "Imzolangan fayllar shu yerda ko‘rinadi." : issue)) } }
         .navigationTitle("Ilovalar")
-        .toolbar { NavigationLink("Jurnal") { ActivityLog() } }
+        .toolbar { NavigationLink { ActivityLog() } label: { Label("Jurnal",systemImage:"clock.arrow.circlepath") } }
         .task(id:revision) {
             do {
                 entries = try FileManager.default.contentsOfDirectory(at:.documentsDirectory,includingPropertiesForKeys:nil)

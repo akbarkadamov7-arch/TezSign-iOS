@@ -27,6 +27,7 @@ struct Dashboard: View {
                 SignPass(cert:cert,add:add)
                 HStack {
                     Text("Ish maydoni").font(.title3.bold())
+                    Text(String(matches.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
                     Spacer()
                     Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
@@ -47,7 +48,7 @@ struct Dashboard: View {
                                     Text(app.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                                 }
                                 Spacer(minLength: 0)
-                                Text("Imzolash").font(.subheadline.bold()).foregroundStyle(.white)
+                                Label("Imzolash",systemImage:"signature").font(.caption.bold()).foregroundStyle(.white)
                                     .padding(.horizontal,10).padding(.vertical,8).background(.tint,in: RoundedRectangle(cornerRadius: 10))
                             }.padding(13).contentShape(Rectangle()).onTapGesture { select(app) }
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
@@ -108,7 +109,7 @@ struct AppEditor: View {
                 if job.artwork != nil { Button("Asl logoni tiklash") { job.artwork = nil; photo = nil } }
                 if changing { ProgressView() }
                 if !imageError.isEmpty { Text(imageError).foregroundStyle(.orange) }
-                Text("Ilova ma’lumotlari").font(.headline).frame(maxWidth: .infinity,alignment: .leading)
+                Label("Ilova ma’lumotlari",systemImage:"app.badge.fill").font(.headline).frame(maxWidth: .infinity,alignment: .leading)
                 ConfigChoices(config:$job.config).card()
                 Options(job: $job,pick: pick)
                 HStack {

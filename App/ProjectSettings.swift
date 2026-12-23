@@ -73,11 +73,11 @@ struct ConfigChoices: View {
     @Binding var config: ProjectSettings
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("Eksport formati").font(.headline)
+            Label("Eksport formati",systemImage:"square.and.arrow.up.fill").font(.headline)
             Picker("Eksport",selection:$config.format) {
                 Text("Asl").tag(0); Text("IPA").tag(1); Text("TIPA").tag(2)
             }.pickerStyle(.segmented)
-            Text("Siqish darajasi").font(.headline)
+            Label("Siqish darajasi",systemImage:"archivebox.fill").font(.headline)
             Picker("Siqish",selection:$config.level) {
                 Text("Tez").tag(0); Text("Standart").tag(1); Text("Maksimal").tag(2)
             }.pickerStyle(.segmented)
@@ -95,7 +95,7 @@ struct ConfigPanel: View {
     func chip(_ name:String,_ symbol:String,_ on:Binding<Bool>) -> some View {
         Button { on.wrappedValue.toggle() } label: {
             HStack(spacing:6) {
-                Image(systemName:symbol)
+                Image(systemName:symbol).font(.body.bold()).frame(width:24)
                 Text(name).lineLimit(2).minimumScaleFactor(0.78)
             }.font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,minHeight:48)
                 .padding(.horizontal,4).foregroundStyle(.white)

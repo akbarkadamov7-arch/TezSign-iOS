@@ -4,13 +4,14 @@ import Security
 
 @main
 struct TezSignApp: App {
+    @AppStorage("type19") private var type = 0
     @AppStorage("accepted16") private var accepted = false
     @AppStorage("accent16") private var color = 0
     var body: some Scene {
         WindowGroup {
             Group {
                 if accepted { Home() } else { Intro() }
-            }.tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
+            }.fontDesign(TypePicker.styles.indices.contains(type) ? TypePicker.styles[type] : .rounded).tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
         }
     }
 }
@@ -72,10 +73,13 @@ struct Home: View {
             }
             } else {
             NavigationStack {
-                Form {
-                    Section {
-                        NavigationLink("Ilova mavzusi") { Look() }
-                        NavigationLink("Sertifikat boshqaruvi") {
+                ScrollView {
+                    VStack(spacing:21) {
+                        HStack(spacing:12) {
+                            NavigationLink { Look() } label: {
+                                MenuShortcut(title:"Mavzu",subtitle:"Rang va shrift",icon:"paintpalette.fill",hue:.coral)
+                            }
+                            NavigationLink {
                             Form {
                             Section("Sertifikat") {
                         Link(destination: URL(string: "https://tezstore.uz")!) {
@@ -111,26 +115,41 @@ struct Home: View {
                     Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol va profil saqlashdan oldin tekshiriladi.")
                         .font(.footnote).foregroundStyle(.secondary)
                             }.navigationTitle("Sertifikat")
+                            } label: {
+                                MenuShortcut(title:"Sertifikat",subtitle:cert.isEmpty ? "P12 qo‘shish" : cert,icon:"checkmark.seal.fill",hue:.mint)
+                            }
                         }
-                        NavigationLink("Imzolash sozlamalari") { DefaultConfig() }
-                        NavigationLink("Fayl menejeri") { FilePreferences() }
-                        NavigationLink("Imzolash jurnali") { ActivityLog() }
-                        Button("IPA yuklab olish") { downloading = true }
-                        Button("Resurs import qilish") { destination = .documentsDirectory; pick("any") }
-                    }
-                    Section {
-                        NavigationLink("O‘rnatish xizmati") {
-                            Form {
-                                Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
-                                Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
-                            }.navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
+                        MenuBlock(title:"Imzolash") {
+                            NavigationLink { DefaultConfig() } label: {
+                                MenuLine("Imzolash sozlamalari","Eksport, siqish va ruxsatlar","slider.horizontal.3",.coral)
+                            }
+                            Divider().padding(.leading,51)
+                            NavigationLink {
+                                Form {
+                                    Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
+                                    Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
+                                }.navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
+                            } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.and.arrow.forward",.indigo) }
+                            Divider().padding(.leading,51)
+                            NavigationLink { ActivityLog() } label: { MenuLine("Imzolash jurnali","","clock.arrow.circlepath",.orange) }
                         }
-                        NavigationLink("Shartlar va maxfiylik") { Intro(review:true) }
-                        Link("Tezstore ↗", destination:URL(string:"https://tezstore.uz")!)
-                        LabeledContent("Fayllar hajmi", value: ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-                        Text("TezSign 1.8").foregroundStyle(.secondary)
-                    }
-                }.navigationTitle("Sozlamalar").onAppear { reload() }
+                        MenuBlock(title:"Fayllar") {
+                            NavigationLink { FilePreferences() } label: {
+                                MenuLine("Fayl menejeri",ByteCountFormatter.string(fromByteCount:bytes,countStyle:.file),"folder.fill",.blue)
+                            }
+                            Divider().padding(.leading,51)
+                            Button { downloading = true } label: { MenuLine("IPA yuklab olish","","arrow.down.circle.fill",.teal) }
+                            Divider().padding(.leading,51)
+                            Button { destination = .documentsDirectory; pick("any") } label: { MenuLine("Resurs import qilish","","square.and.arrow.down.fill",.purple) }
+                        }
+                        MenuBlock(title:"TezSign") {
+                            NavigationLink { Intro(review:true) } label: { MenuLine("Shartlar va maxfiylik","","lock.shield.fill",.gray) }
+                            Divider().padding(.leading,51)
+                            Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag.fill",.pink) }
+                        }
+                        Text("TezSign 1.9").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }.buttonStyle(SpringPress()).padding(17)
+                }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
             }
         }
@@ -347,12 +366,12 @@ struct Options: View {
         VStack(alignment: .leading, spacing: 16) {
             LabeledContent("Nomi") { TextField("Nomi", text: $job.title).multilineTextAlignment(.trailing) }
             Divider()
-            Text("Bundle ID").font(.caption).foregroundStyle(.secondary)
+            Label("Bundle ID",systemImage:"number").font(.caption).foregroundStyle(.secondary)
             TextField("Bundle ID", text: $job.identifier)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
             Divider()
             VStack(alignment:.leading,spacing:14) {
-                    Text("Ulangan plaginlar").font(.headline)
+                    Label("Ulangan plaginlar",systemImage:"puzzlepiece.fill").font(.headline)
                     Button(action: pick) { Label("Dylib qo‘shish", systemImage: "plus.circle") }
                     if let lib = job.library {
                         Text(lib.lastPathComponent)
@@ -363,6 +382,6 @@ struct Options: View {
                     }
                     Text("Faqat o‘zingizga tegishli ilova va ishonchli kutubxonani tanlang.").font(.caption).foregroundStyle(.secondary)
             }
-        }.padding().background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        }.card()
     }
 }

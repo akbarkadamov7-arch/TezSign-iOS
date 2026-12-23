@@ -109,9 +109,9 @@ struct FileBrowser: View {
         let values = try? u.resourceValues(forKeys: [.fileSizeKey,.contentModificationDateKey])
         return HStack {
             if editing { Image(systemName: selected.contains(u) ? "checkmark.circle.fill" : "circle") }
-            Image(systemName: u.hasDirectoryPath ? "folder.fill" : "doc.fill").font(.title).foregroundStyle(.blue)
+            GlyphTile.file(u)
             VStack(alignment: .leading) {
-                Text(u.lastPathComponent).lineLimit(1).truncationMode(.middle).foregroundStyle(.primary)
+                Text(u.lastPathComponent).font(.subheadline.bold()).lineLimit(1).truncationMode(.middle).foregroundStyle(.primary)
                 Text((u.hasDirectoryPath ? "Papka" : ByteCountFormatter.string(fromByteCount: Int64(values?.fileSize ?? 0), countStyle: .file)) + "  ·  " + (values?.contentModificationDate?.formatted(date: .numeric,time: .shortened) ?? "")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -129,17 +129,17 @@ struct FileBrowser: View {
                 } else {
                     Menu {
                         if ["ipa","tipa"].contains(u.pathExtension.lowercased()) {
-                            Button("Imzolash") { choose(u) }
-                            Button("Install") { install(u) }
+                            Button("Imzolash",systemImage:"signature") { choose(u) }
+                            Button("O‘rnatish",systemImage:"arrow.down.circle") { install(u) }
                         } else if ["dylib","p12","mobileprovision"].contains(u.pathExtension.lowercased()) {
-                            Button("Tanlash") { choose(u) }
+                            Button("Tanlash",systemImage:"checkmark.circle") { choose(u) }
                         }
                         ShareLink(item: u)
                         Button("O‘chirish", role: .destructive) { selected = [u]; confirm = true }
                     } label: { row(u) }
                 }
             }
-        }.listStyle(.plain)
+        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Color.ink)
         .overlay { if list.isEmpty { Button("＋  Import") { add(folder) }.buttonStyle(.borderedProminent) } }
         .navigationTitle(folder == URL.documentsDirectory ? "Fayllar" : folder.lastPathComponent)
         .searchable(text: $query, prompt: "Qidirish")
@@ -149,7 +149,7 @@ struct FileBrowser: View {
                 Button("Tayyor") { editing = false; selected.removeAll() }
             } else {
                 Menu {
-                    Button("Tanlash") { editing = true }
+                    Button("Tanlash",systemImage:"checkmark.circle") { editing = true }
                     Button("Import") { add(folder) }
                     Button("Yangi papka") { directory = true; name = ""; creating = true }
                     Button("Yangi fayl") { directory = false; name = ""; creating = true }
