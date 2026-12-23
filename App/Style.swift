@@ -28,6 +28,48 @@ struct Intro: View {
             Text(network ? "O‘rnatishda qanday ma’lumot uzatiladi?" : "Davom etishdan oldin shartlar bilan tanishing.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
             ScrollView {
+                VStack(alignment:.leading,spacing:15) {
+                    if network {
+                        block("lock.shield.fill","Mahalliy ma’lumotlar","IPA qurilmada imzolanadi. Saqlangan P12, parol va profil iPhone Keychain’ida turadi.")
+                        block("antenna.radiowaves.left.and.right","O‘rnatish xizmati","Rozilik bersangiz, api.palera.in saytiga Bundle ID, versiya, mahalliy port va vaqtinchalik fayl yo‘li yuboriladi. Xizmat IP manzilingizni ham ko‘radi. IPA va P12 yuborilmaydi.")
+                        block("exclamationmark.triangle.fill","Internet kerak bo‘ladigan holatlar","Manifest olish va tashqi havolalarni ochish uchun internet kerak. O‘rnatish so‘rovini iOS rad qilishi mumkin.")
+                    } else {
+                        Text("FOYDALANISH SHARTLARI").font(.caption.bold()).tracking(2).foregroundStyle(Color.coral)
+                        Text("Foydalanuvchi kelishuvi").font(.title2.bold())
+                        block("doc.text","1. Ilova vazifasi","TezSign IPA fayllarini ko‘rish, tahrirlash va imzolash uchun mo‘ljallangan. Faqat o‘zingizga tegishli yoki foydalanishga ruxsat berilgan fayllarni tanlang.")
+                        block("checkmark.shield","2. Sertifikat va plaginlar","Kalit va parolni boshqalarga bermang. Faqat ishonchli kutubxonalarni ulang. Profil muddati tugasa yoki sertifikat bekor qilinsa, ilova ishlamay qolishi mumkin.")
+                        block("folder","3. Nusxalar va maxfiylik","Import qilingan IPA kutubxonada saqlanadi. Natijalar Files orqali ko‘rinadi. O‘chirishdan oldin kerakli nusxalarni saqlang.")
+                    }
+                }.padding(.vertical,10)
+            }
+            HStack {
+                Button(network ? "Ortga" : review ? "Yopish" : "Rad etish") {
+                    if network { network = false } else if review { dismiss() } else { declined = true }
+                }.frame(maxWidth:.infinity).padding(.vertical,14).overlay(RoundedRectangle(cornerRadius:14).stroke(.gray))
+                Button(network ? (review ? "Yopish" : "Boshlash") : (review ? "Keyingi" : "Roziman")) {
+                    if !network { network = true } else if review { dismiss() } else { accepted = true }
+                }.frame(maxWidth:.infinity).padding(.vertical,14).background(Color.coral,in:RoundedRectangle(cornerRadius:14))
+            }.font(.headline).foregroundStyle(.white)
+        }.padding(19).background(Color.ink.ignoresSafeArea())
+        .alert("Shartlar qabul qilinmadi",isPresented:$declined) { Button("Tushunarli") {} } message: { Text("TezSign’dan foydalanish uchun shartlarni qabul qiling yoki ilovani yoping.") }
+    }
+    func block(_ icon:String,_ title:String,_ description:String) -> some View {
+        VStack(alignment:.leading,spacing:10) {
+            Label(title,systemImage:icon).font(.headline)
+            Text(description).font(.subheadline).lineSpacing(4).foregroundStyle(.white.opacity(0.85))
+        }.card()
+    }
+}
+
+struct Look: View {
+    @AppStorage("accent16") var color = 0
+    @AppStorage("wall16") var wallpaper = Data()
+    @State private var photo: PhotosPickerItem?
+    @State private var problem = ""
+    static let colors:[Color] = [.coral,.orange,.mint,.blue,.purple,.pink]
+    var body: some View {
+        ScrollView {
+            VStack(spacing:16) {
                 HStack {
                     if let img = UIImage(data:wallpaper) {
                         Image(uiImage:img).resizable().scaledToFill().frame(width:62,height:94).clipped().cornerRadius(10)
