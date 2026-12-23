@@ -147,7 +147,7 @@ struct Home: View {
                             Divider().padding(.leading,51)
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag.fill",.pink) }
                         }
-                        Text("TezSign 1.9").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign 2.0").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(SpringPress()).padding(17)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
             }
@@ -369,8 +369,9 @@ struct Options: View {
             Label("Bundle ID",systemImage:"number").font(.caption).foregroundStyle(.secondary)
             TextField("Bundle ID", text: $job.identifier)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-            Divider()
-            VStack(alignment:.leading,spacing:14) {
+        }.card()
+        ConfigChoices(config:$job.config).card()
+        VStack(alignment:.leading,spacing:14) {
                     Label("Ulangan plaginlar",systemImage:"puzzlepiece.fill").font(.headline)
                     Button(action: pick) { Label("Dylib qo‘shish", systemImage: "plus.circle") }
                     if let lib = job.library {
@@ -381,7 +382,6 @@ struct Options: View {
                         }
                     }
                     Text("Faqat o‘zingizga tegishli ilova va ishonchli kutubxonani tanlang.").font(.caption).foregroundStyle(.secondary)
-            }
         }.card()
     }
 }

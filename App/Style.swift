@@ -179,24 +179,33 @@ struct SignedApps:View {
     let revision:Int
     let install:(URL)->Void
     @State private var entries:[URL] = []
+    private func loadOutputs() throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at:.documentsDirectory,includingPropertiesForKeys:nil)
+            .filter { ["ipa","tipa"].contains($0.pathExtension.lowercased()) && $0.lastPathComponent.hasPrefix("TezSign-") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
     @State private var issue = ""
     var body: some View {
-        List(entries,id:\.self) { url in
-            VStack(alignment:.leading,spacing:10) {
-                HStack(spacing:12) { GlyphTile.file(url); Text(url.lastPathComponent).font(.headline) }
-                HStack {
-                    Button("O‘rnatish",systemImage:"arrow.down.circle.fill") { install(url) }.buttonStyle(.borderedProminent)
-                    ShareLink(item:url).buttonStyle(.bordered)
+        ScrollView {
+            LazyVStack(alignment:.leading,spacing:13) {
+                if !entries.isEmpty {
+                    HStack {
+                        Text("Imzolangan").font(.title3.bold())
+                        Text(String(entries.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
+                    }
                 }
-            }.padding(.vertical,6)
+                ForEach(entries,id:\.self) { url in
+                    OutputCard(url:url,install:install).modifier(LiftIn(delay:url == entries.first ? 0 : 0.07))
+                }
+            }.padding(18)
+        }.background(Color.ink).refreshable {
+            entries = (try? loadOutputs()) ?? entries
         }.overlay { if entries.isEmpty { ContentUnavailableView("IPA topilmadi",systemImage:"tray",description:Text(issue.isEmpty ? "Imzolangan fayllar shu yerda ko‘rinadi." : issue)) } }
         .navigationTitle("Ilovalar")
         .toolbar { NavigationLink { ActivityLog() } label: { Label("Jurnal",systemImage:"clock.arrow.circlepath") } }
         .task(id:revision) {
             do {
-                entries = try FileManager.default.contentsOfDirectory(at:.documentsDirectory,includingPropertiesForKeys:nil)
-                    .filter { ["ipa","tipa"].contains($0.pathExtension.lowercased()) && $0.lastPathComponent.hasPrefix("TezSign-") }
-                    .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                entries = try loadOutputs()
             } catch { issue = explain(error) }
         }
     }

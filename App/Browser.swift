@@ -82,6 +82,15 @@ struct FileBrowser: View {
     let add: (URL) -> Void
     let revision: Int
     @State private var list: [URL] = []
+    @State private var scope = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var visibleFiles:[URL] {
+        list.filter { url in
+            let ipa = !url.hasDirectoryPath && ["ipa","tipa"].contains(url.pathExtension.lowercased())
+            return (scope == 0 || (scope == 1 ? ipa : !ipa)) &&
+                (query.isEmpty || url.lastPathComponent.localizedCaseInsensitiveContains(query))
+        }
+    }
     @State private var query = ""
     @State private var name = ""
     @State private var creating = false
@@ -119,7 +128,13 @@ struct FileBrowser: View {
     }
     var body: some View {
         List {
-            ForEach(list.filter { query.isEmpty || $0.lastPathComponent.localizedCaseInsensitiveContains(query) }, id: \.self) { u in
+            Picker("Fayl turi",selection:$scope) {
+                Text("Barchasi").tag(0)
+                Text("IPA").tag(1)
+                Text("Boshqa").tag(2)
+            }.pickerStyle(.segmented).listRowInsets(EdgeInsets()).listRowBackground(Color.clear).disabled(editing)
+            Section {
+            ForEach(visibleFiles,id:\.self) { u in
                 if editing {
                     Button { if selected.contains(u) { selected.remove(u) } else { selected.insert(u) } } label: { row(u) }
                 } else if u.hasDirectoryPath && u.pathExtension == "app" && !directApp {
@@ -138,8 +153,15 @@ struct FileBrowser: View {
                         Button("O‘chirish", role: .destructive) { selected = [u]; confirm = true }
                     } label: { row(u) }
                 }
+            }.listRowBackground(Color.panel)
+            if visibleFiles.isEmpty && !list.isEmpty { Text("Fayl topilmadi").foregroundStyle(.secondary) }
+            } header: {
+                HStack {
+                    Text(folder == URL.documentsDirectory ? "Shu iPhone’da" : folder.lastPathComponent)
+                    Text(String(visibleFiles.count)).font(.caption.bold()).padding(6).background(.quaternary,in:Circle())
+                }.font(.headline).foregroundStyle(.white).textCase(nil)
             }
-        }.listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Color.ink)
+        }.animation(reduce ? nil : .snappy,value:scope).listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Color.ink)
         .overlay { if list.isEmpty { Button("＋  Import") { add(folder) }.buttonStyle(.borderedProminent) } }
         .navigationTitle(folder == URL.documentsDirectory ? "Fayllar" : folder.lastPathComponent)
         .searchable(text: $query, prompt: "Qidirish")
@@ -150,9 +172,9 @@ struct FileBrowser: View {
             } else {
                 Menu {
                     Button("Tanlash",systemImage:"checkmark.circle") { editing = true }
-                    Button("Import") { add(folder) }
-                    Button("Yangi papka") { directory = true; name = ""; creating = true }
-                    Button("Yangi fayl") { directory = false; name = ""; creating = true }
+                    Button("Import",systemImage:"square.and.arrow.down") { add(folder) }
+                    Button("Yangi papka",systemImage:"folder.badge.plus") { directory = true; name = ""; creating = true }
+                    Button("Yangi fayl",systemImage:"doc.badge.plus") { directory = false; name = ""; creating = true }
                     Picker("Saralash", selection: $order) {
                         Text("Nomi").tag(0)
                         Text("Vaqti").tag(1)

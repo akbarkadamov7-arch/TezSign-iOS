@@ -19,38 +19,36 @@ struct Dashboard: View {
         ScrollView {
             VStack(alignment: .leading,spacing: 20) {
                 HStack(spacing: 10) {
-                    Image(systemName:"shippingbox.fill").font(.title).foregroundStyle(.tint)
-                    Text("Loyihalar").font(.title.bold())
-                    Spacer()
-                    Button(action: add) { Image(systemName: "plus.circle.fill").font(.system(size: 36)) }.accessibilityLabel("IPA import qilish")
-                }
-                SignPass(cert:cert,add:add)
-                HStack {
-                    Text("Ish maydoni").font(.title3.bold())
-                    Text(String(matches.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
+                    Text("Loyihalar").font(.largeTitle.bold())
                     Spacer()
                     Button { withAnimation(reduce ? nil : .snappy) { searching.toggle(); query = "" } } label: {
                         Image(systemName: searching ? "xmark" : "magnifyingglass")
-                            .frame(width: 38,height: 38).background(.quaternary,in: RoundedRectangle(cornerRadius: 11))
+                            .frame(width: 38,height: 38).background(.quaternary,in: Circle())
                     }.foregroundStyle(.primary).accessibilityLabel("Qidirish")
+                }
+                ImportBanner(add:add)
+                HStack {
+                    Text("Ish maydoni").font(.title3.bold())
+                    Text(String(matches.count)).font(.caption.bold()).padding(7).background(.quaternary,in:Circle())
                 }
                 if searching { TextField("Nomi yoki Bundle ID",text: $query).textFieldStyle(.roundedBorder) }
                 if matches.isEmpty {
                     ContentUnavailableView(items.isEmpty ? "IPA tanlang" : "Ilova topilmadi",systemImage: "square.stack.3d.up",
                         description: Text(items.isEmpty ? "Import qilingan ilovalar shu yerda saqlanadi." : "Boshqa nom kiriting."))
                 } else {
-                    LazyVStack(spacing: 0) {
+                    LazyVStack(spacing: 11) {
                         ForEach(matches) { app in
                             HStack(spacing: 11) {
                                 AppTile(png: app.artwork ?? app.originalIcon,side: 55)
                                 VStack(alignment: .leading,spacing: 4) {
                                     Text(app.title).font(.headline).lineLimit(1)
+                                    Text(app.bundle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                                     Text(app.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                                 }
                                 Spacer(minLength: 0)
-                                Label("Imzolash",systemImage:"signature").font(.caption.bold()).foregroundStyle(.white)
-                                    .padding(.horizontal,10).padding(.vertical,8).background(.tint,in: RoundedRectangle(cornerRadius: 10))
-                            }.padding(13).contentShape(Rectangle()).onTapGesture { select(app) }
+                                Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.tint)
+                                    .frame(width:32,height:32).background(.quaternary,in:Circle())
+                            }.card().modifier(LiftIn(delay:app.id == matches.first?.id ? 0 : 0.07)).contentShape(Rectangle()).onTapGesture { select(app) }
                             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
                             .accessibilityAction { select(app) }
                             .contextMenu {
@@ -58,9 +56,8 @@ struct Dashboard: View {
                                 ShareLink(item: app.ipa) { Label("Asl IPA’ni ulashish",systemImage: "square.and.arrow.up") }
                                 Button("O‘chirish",systemImage: "trash",role: .destructive) { pending = app }
                             }
-                            if app.id != matches.last?.id { Divider().padding(.leading,80) }
                         }
-                    }.background(Color.panel.opacity(0.91),in: RoundedRectangle(cornerRadius: 18))
+                    }
                 }
             }.padding(18)
         }.background {
@@ -98,20 +95,22 @@ struct AppEditor: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                PhotosPicker(selection: $photo,matching: .images) {
-                    AppTile(png: job.artwork ?? app.originalIcon,side: 96)
-                        .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "camera.fill").foregroundStyle(.white).padding(10).background(.tint,in: Circle())
+                PhotosPicker(selection:$photo,matching:.images) {
+                    HStack(spacing:15) {
+                        AppTile(png:job.artwork ?? app.originalIcon,side:74)
+                        VStack(alignment:.leading,spacing:5) {
+                            Text(job.title).font(.title2.bold()).foregroundStyle(.white).lineLimit(2)
+                            Text(app.subtitle).font(.caption).foregroundStyle(.white.opacity(0.7))
+                            Label("Logo tanlash",systemImage:"camera.fill").font(.subheadline.bold())
                         }
-                }.accessibilityLabel("Logoni o‘zgartirish")
-                Text(job.title).font(.title.bold()).multilineTextAlignment(.center)
-                Text(app.subtitle).foregroundStyle(.secondary)
+                        Spacer(minLength:0)
+                    }.multilineTextAlignment(.leading).padding(17)
+                        .background(LinearGradient(colors:[Color.coral.opacity(0.24),Color.panel],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:22))
+                }.buttonStyle(SpringPress()).modifier(LiftIn(delay:0))
                 if job.artwork != nil { Button("Asl logoni tiklash") { job.artwork = nil; photo = nil } }
                 if changing { ProgressView() }
                 if !imageError.isEmpty { Text(imageError).foregroundStyle(.orange) }
-                Label("Ilova ma’lumotlari",systemImage:"app.badge.fill").font(.headline).frame(maxWidth: .infinity,alignment: .leading)
-                ConfigChoices(config:$job.config).card()
-                Options(job: $job,pick: pick)
+                Options(job:$job,pick:pick).modifier(LiftIn(delay:0.05))
                 HStack {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(.tint)
                     Text(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert)
@@ -147,7 +146,7 @@ struct AppEditor: View {
             }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
         }
         
-        .navigationTitle("Loyiha tafsilotlari").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Imzolash").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Saqlash") { if save(job) { dismiss() } }.disabled(changing) }
         .confirmationDialog("Asl IPA ham o‘chiriladi", isPresented: $confirm,titleVisibility: .visible) {
             Button("O‘chirish",role: .destructive) { delete() }
