@@ -4,14 +4,14 @@ import Security
 
 @main
 struct TezSignApp: App {
-    @AppStorage("type19") private var type = 0
+    @AppStorage("type19") private var type = 1
     @AppStorage("accepted16") private var accepted = false
     @AppStorage("accent16") private var color = 0
     var body: some Scene {
         WindowGroup {
             Group {
                 if accepted { Home() } else { Intro() }
-            }.fontDesign(TypePicker.styles.indices.contains(type) ? TypePicker.styles[type] : .rounded).tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
+            }.fontDesign(TypePicker.styles.indices.contains(type) ? TypePicker.styles[type] : .default).tint(Look.colors.indices.contains(color) ? Look.colors[color] : Color.coral).preferredColorScheme(.dark)
         }
     }
 }
@@ -38,7 +38,8 @@ struct Home: View {
     @State private var showingInstall = false
 
     @StateObject private var service = LocalInstall()
-    @AppStorage("snow") var snow = true
+    @State private var confirmRemoval = false
+    @State private var certRevision = 0
     @AppStorage("lastLog17") var lastLog = ""
     @State private var downloading = false
     @State private var updatingSelf = false
@@ -47,8 +48,7 @@ struct Home: View {
     private let fm = FileManager.default
 
     var body: some View {
-        ZStack {
-            if tab == 0 {
+        TabView(selection:$tab) {
             NavigationStack {
                 Dashboard(items: items,add: { pick("ipa") },select: openApp,delete: erase)
                     .navigationDestination(item: $current) { app in
@@ -57,12 +57,10 @@ struct Home: View {
                                       cert: cert,pick: { pick("dylib") },save: save,sign: sign,delete: { erase(app) })
                         }
                     }
-            }
-            } else if tab == 3 {
+            }.tabItem { Label("Loyihalar",systemImage:"shippingbox") }.tag(0)
                 NavigationStack {
                     SignedApps(revision:revision) { url in installFile = url; showingInstall = true }
-                }
-            } else if tab == 1 {
+                }.tabItem { Label("Ilovalar",systemImage:"square.grid.2x2") }.tag(3)
             NavigationStack {
                 FileBrowser(folder: .documentsDirectory, choose: { url in
                     kind = url.pathExtension.lowercased()
@@ -71,8 +69,7 @@ struct Home: View {
                     receive(url)
                 }, install: { url in installFile = url; showingInstall = true },
                 add: { folder in destination = folder; pick("any") }, revision: revision)
-            }
-            } else {
+            }.tabItem { Label("Fayllar",systemImage:"folder") }.tag(1)
             NavigationStack {
                 ScrollView {
                     VStack(spacing:21) {
@@ -82,41 +79,7 @@ struct Home: View {
                             }
                             Divider().padding(.leading,45)
                             NavigationLink {
-                            Form {
-                            Section("Sertifikat") {
-                        Link(destination: URL(string: "https://tezstore.uz")!) {
-                            VStack(alignment: .leading,spacing: 6) {
-                                Text("Sertifikatingiz yo‘qmi?").font(.subheadline).foregroundStyle(.primary)
-                                Label("tezstore.uz orqali sotib olish",systemImage: "arrow.up.right.square")
-                            }
-                        }
-                        if !cert.isEmpty {
-                            ProfileCard().id(cert)
-                            Text(cert)
-                            Button("Sertifikatni o‘chirish", role: .destructive) {
-                                if SecItemDelete(Credentials.query as CFDictionary) == errSecSuccess {
-                                    cert = ""
-                                    clearDraft()
-                                } else { error = "O‘chirib bo‘lmadi" }
-                            }
-                        }
-                        Button(keyName.isEmpty ? "P12 tanlash" : keyName) { pick("p12") }
-                        SecureField("P12 paroli", text: $password)
-                        Button(profileName.isEmpty ? "Mobileprovision tanlash" : profileName) { pick("mobileprovision") }
-                        Button("Saqlash") {
-                            guard let key, let profile else { return }
-                            do {
-                                let candidate = Credentials(key: key, profile: profile, password: password, name: keyName)
-                                try candidate.inspect()
-                                try candidate.save()
-                                cert = keyName
-                                clearDraft()
-                            } catch { self.error = explain(error) }
-                        }.disabled(key == nil || profile == nil)
-                    }
-                    Text("Bitta sertifikat ushbu iPhone’da saqlanadi. Yangisini saqlasangiz, avvalgisi almashtiriladi. Parol va profil saqlashdan oldin tekshiriladi.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                            }.blackCanvas().navigationTitle("Sertifikat")
+                                certificatePage
                             } label: {
                                 MenuLine("Sertifikat",cert.isEmpty ? "P12 qo‘shish" : cert,"checkmark.seal")
                             }
@@ -153,15 +116,12 @@ struct Home: View {
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
                         Text("TezSign 2.3").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                    }.buttonStyle(SpringPress()).padding(17)
+                    }.buttonStyle(.plain).padding(.horizontal,20).padding(.vertical,12)
                 }.background(Color.ink).navigationTitle("Sozlamalar").onAppear { reload() }
-            }
-            }
+            }.tabItem { Label("Sozlamalar",systemImage:"gearshape") }.tag(2)
         }
-        .animation(reduce ? nil : .easeInOut(duration:0.22),value:tab)
-        .safeAreaInset(edge:.bottom,spacing:0) { Dock(selection:$tab) }
+        .sensoryFeedback(.selection,trigger:tab)
         .background(Color.black.ignoresSafeArea())
-        .overlay { if snow && !reduce { Flakes() } }
         .disabled(busy)
         .overlay {
             if let meter { SigningOverlay(meter: meter) }
@@ -208,6 +168,62 @@ struct Home: View {
         .alert("TezSign", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
             Button("Yopish") { error = "" }
         } message: { Text(error) }
+    }
+
+    private var certificatePage: some View {
+        Form {
+            if !cert.isEmpty {
+                ProfileCard().id(certRevision)
+                Section("Saqlangan sertifikat") {
+                    Text(cert).font(.footnote).textSelection(.enabled).fixedSize(horizontal:false,vertical:true)
+                    Button("Sertifikatni o‘chirish",role:.destructive) { confirmRemoval = true }
+                }
+            }
+            Section {
+                Button { pick("p12") } label: {
+                    Label(keyName.isEmpty ? "P12 tanlash" : keyName,systemImage:"key")
+                        .font(.subheadline).frame(minHeight:44)
+                }
+                SecureField("P12 paroli",text:$password).frame(minHeight:44)
+                Button { pick("mobileprovision") } label: {
+                    Label(profileName.isEmpty ? "Profil tanlash" : profileName,systemImage:"doc.badge.gearshape")
+                        .font(.subheadline).frame(minHeight:44)
+                }
+                Button("Saqlash") {
+                    guard let key, let profile else { return }
+                    do {
+                        let candidate = Credentials(key:key,profile:profile,password:password,name:keyName)
+                        try candidate.inspect()
+                        try candidate.save()
+                        cert = keyName
+                        certRevision += 1
+                        clearDraft()
+                    } catch { self.error = explain(error) }
+                }.disabled(key == nil || profile == nil)
+            } header: {
+                Text(cert.isEmpty ? "Sertifikat qo‘shish" : "Sertifikatni almashtirish")
+            } footer: {
+                Text("Saqlashdan oldin parol va profil tekshiriladi. Yangi sertifikat avvalgisini almashtiradi.")
+            }
+            Section {
+                Link(destination:URL(string:"https://tezstore.uz")!) {
+                    Label("Tezstore’dan sertifikat olish",systemImage:"arrow.up.right.square")
+                        .font(.subheadline).frame(minHeight:44)
+                }
+            }
+        }
+        .buttonStyle(.automatic)
+        .blackCanvas().navigationTitle("Sertifikat").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden,for:.tabBar)
+        .scrollDismissesKeyboard(.interactively)
+        .confirmationDialog("Saqlangan sertifikat o‘chirilsinmi?",isPresented:$confirmRemoval,titleVisibility:.visible) {
+            Button("O‘chirish",role:.destructive) {
+                if SecItemDelete(Credentials.query as CFDictionary) == errSecSuccess {
+                    cert = ""
+                    clearDraft()
+                } else { error = "O‘chirib bo‘lmadi" }
+            }
+        }
     }
 
     private func clearDraft() {
@@ -369,26 +385,45 @@ struct Home: View {
 struct Options: View {
     @Binding var job: Job
     let pick: () -> Void
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            LabeledContent("Nomi") { TextField("Nomi", text: $job.title).multilineTextAlignment(.trailing) }
-            Divider()
-            Label("Bundle ID",systemImage:"number").font(.caption).foregroundStyle(.secondary)
-            TextField("Bundle ID", text: $job.identifier)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-        }.card()
-        ConfigChoices(config:$job.config).card()
-        VStack(alignment:.leading,spacing:14) {
-                    Label("Ulangan plaginlar",systemImage:"puzzlepiece.fill").font(.headline)
-                    Button(action: pick) { Label("Dylib qo‘shish", systemImage: "plus.circle") }
-                    if let lib = job.library {
-                        Text(lib.lastPathComponent)
-                        Button("Olib tashlash", role: .destructive) {
-                            if lib.path.hasPrefix(FileManager.default.temporaryDirectory.path + "/") { try? FileManager.default.removeItem(at:lib) }
-                            job.library = nil
-                        }
-                    }
-                    Text("Faqat o‘zingizga tegishli ilova va ishonchli kutubxonani tanlang.").font(.caption).foregroundStyle(.secondary)
-        }.card()
+    var body:some View {
+        Section("Ilova ma’lumotlari") {
+            TextField("Nomi",text:$job.title).accessibilityLabel("Ilova nomi")
+            VStack(alignment:.leading,spacing:6) {
+                Text("Bundle ID").font(.caption).foregroundStyle(.secondary)
+                TextField("Bundle ID",text:$job.identifier,axis:.vertical)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .font(.subheadline.monospaced())
+            }.padding(.vertical,5)
+        }
+        Section("Eksport") {
+            configMenus
+        }
+        Section {
+            if let lib = job.library {
+                Text(lib.lastPathComponent).font(.subheadline).textSelection(.enabled)
+                Button("Olib tashlash",role:.destructive) {
+                    if lib.path.hasPrefix(FileManager.default.temporaryDirectory.path + "/") { try? FileManager.default.removeItem(at:lib) }
+                    job.library = nil
+                }
+            }
+            Button(action:pick) {
+                Label(job.library == nil ? "Dylib qo‘shish" : "Dylib almashtirish",systemImage:"plus.circle")
+            }
+        } header: { Text("Plaginlar") } footer: { Text("Faqat ishonchli kutubxonani tanlang.") }
+    }
+
+    private var configMenus:some View {
+        Group {
+            Picker("Format",selection:$job.config.format) {
+                Text("Asl").tag(0)
+                Text("IPA").tag(1)
+                Text("TIPA").tag(2)
+            }
+            Picker("Siqish",selection:$job.config.level) {
+                Text("Tez").tag(0)
+                Text("Standart").tag(1)
+                Text("Maksimal").tag(2)
+            }
+        }.pickerStyle(.menu)
     }
 }

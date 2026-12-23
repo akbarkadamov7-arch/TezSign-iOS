@@ -85,60 +85,84 @@ struct AppEditor: View {
     @State private var confirm = false
     @State private var imageError = ""
     @Environment(\.dismiss) var dismiss
+    private func startSigning() {
+        guard save(job) else { return }
+        var request = job
+        if request.title == app.originalTitle { request.title = "" }
+        if request.identifier == app.originalID { request.identifier = "" }
+        request.displayTitle = job.title
+        sign(request)
+    }
+
+    private var settingsButton: some View {
+        Button { showOptions = true } label: {
+            Image(systemName:"slider.horizontal.3").font(.title3).frame(width:34,height:36)
+        }.accessibilityLabel("Loyiha sozlamalari")
+    }
+
+    private var signButton: some View {
+        Button(action:startSigning) {
+            Label("Imzolash",systemImage:"signature")
+                .font(.body.weight(.semibold)).frame(maxWidth:.infinity,minHeight:36)
+        }.disabled(cert.isEmpty || changing)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing:14) {
+                HStack(spacing:14) {
+                    settingsButton.buttonStyle(.glass)
+                    signButton.buttonStyle(.glassProminent)
+                }
+            }
+        } else {
+            HStack(spacing:14) {
+                settingsButton.buttonStyle(.bordered)
+                signButton.buttonStyle(.borderedProminent)
+            }.padding(6).background(.regularMaterial,in:RoundedRectangle(cornerRadius:20))
+        }
+    }
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
+        Form {
+            Section {
                 PhotosPicker(selection:$photo,matching:.images) {
-                    HStack(spacing:15) {
-                        AppTile(png:job.artwork ?? app.originalIcon,side:74)
-                        VStack(alignment:.leading,spacing:5) {
-                            Text(job.title).font(.title2.bold()).foregroundStyle(.white).lineLimit(2)
-                            Text(app.subtitle).font(.caption).foregroundStyle(.white.opacity(0.7))
-                            Label("Logo tanlash",systemImage:"camera.fill").font(.subheadline.bold())
+                    HStack(spacing:14) {
+                        AppTile(png:job.artwork ?? app.originalIcon,side:56)
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(job.title).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                            Text(app.subtitle).font(.caption).foregroundStyle(.secondary)
+                            Text("Logoni o‘zgartirish").font(.footnote).foregroundStyle(.tint)
                         }
                         Spacer(minLength:0)
-                    }.multilineTextAlignment(.leading).padding(17)
-                        .background(LinearGradient(colors:[Color.coral.opacity(0.24),Color.panel],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:22))
-                }.buttonStyle(SpringPress()).modifier(LiftIn(delay:0))
+                    }.padding(.vertical,6)
+                }
                 if job.artwork != nil { Button("Asl logoni tiklash") { job.artwork = nil; photo = nil } }
                 if changing { ProgressView() }
                 if !imageError.isEmpty { Text(imageError).foregroundStyle(.orange) }
-                Options(job:$job,pick:pick).modifier(LiftIn(delay:0.05))
-                HStack {
-                    Image(systemName: "checkmark.seal.fill").foregroundStyle(.tint)
-                    Text(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert)
-                    Spacer()
-                }.padding().background(Color.panel.opacity(0.91),in: RoundedRectangle(cornerRadius: 16))
-                Text("Bundle ID o‘zgartirilmay imzoga uzatiladi. Profil bilan mos kelmasa, iOS o‘rnatishni rad qilishi mumkin.").font(.caption).foregroundStyle(.secondary)
-                Label("Fayllar iPhone’da qoladi",systemImage: "lock").font(.footnote).foregroundStyle(.secondary)
-                Button("Kutubxonadan o‘chirish",role: .destructive) { confirm = true }
-            }.padding(18)
-        }.background(Color.ink)
-        .overlay {
-            if showOptions {
-                ProjectPopover(config:$job.config,open:$showOptions)
-                    .transition(reduceMotion ? .opacity : .scale(scale:0.77,anchor:.bottomLeading).combined(with:.opacity))
+            }
+            Options(job:$job,pick:pick)
+            Section {
+                Label(cert.isEmpty ? "Sozlamalarda sertifikat tanlang" : cert,systemImage:cert.isEmpty ? "exclamationmark.circle" : "checkmark.seal")
+                    .font(.subheadline).fixedSize(horizontal:false,vertical:true)
+            } header: { Text("Sertifikat") } footer: {
+                Text("Bundle ID profilga mos kelmasa, iOS o‘rnatishni rad qilishi mumkin.")
+            }
+            Section {
+                Button("Kutubxonadan o‘chirish",role:.destructive) { confirm = true }
             }
         }
-        .animation(reduceMotion ? .easeOut(duration:0.15) : .spring(response:0.35,dampingFraction:1),value:showOptions)
-        .sensoryFeedback(.selection,trigger:showOptions)
-        .safeAreaInset(edge:.bottom) {
-            HStack {
-                Button { showOptions.toggle() } label: { Label("Sozlash",systemImage:"slider.horizontal.3").font(.headline).padding(.vertical,7) }.buttonStyle(.bordered).controlSize(.large)
-                Button {
-                    if save(job) {
-                        var request = job
-                        if request.title == app.originalTitle { request.title = "" }
-                        if request.identifier == app.originalID { request.identifier = "" }
-                        request.displayTitle = job.title
-                        sign(request)
-                    }
-                } label: {
-                    Label(job.config.showInstall ? "Imzolash + Install" : "Imzolash",systemImage: "signature").font(.headline).frame(maxWidth: .infinity).padding(.vertical,7)
-                }.buttonStyle(.borderedProminent).controlSize(.large).disabled(cert.isEmpty || changing || showOptions)
-            }.lineLimit(1).minimumScaleFactor(0.68).padding(.horizontal,14).padding(.vertical,8).background(.ultraThinMaterial)
+        .blackCanvas()
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar(.hidden,for:.tabBar)
+        .safeAreaInset(edge:.bottom,spacing:12) {
+            actions.padding(.horizontal,20).padding(.vertical,10)
         }
-        
+        .sheet(isPresented:$showOptions) {
+            ConfigPanel(config:$job.config)
+                .presentationDetents([.fraction(0.73),.large])
+                .presentationDragIndicator(.visible)
+        }
+        .sensoryFeedback(.selection,trigger:showOptions)
         .navigationTitle("Imzolash").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("Saqlash") { if save(job) { dismiss() } }.disabled(changing) }
         .confirmationDialog("Asl IPA ham o‘chiriladi", isPresented: $confirm,titleVisibility: .visible) {

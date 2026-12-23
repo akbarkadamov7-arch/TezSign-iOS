@@ -13,7 +13,7 @@ private final class UpdateFile: @unchecked Sendable {
     let version: String
     let digest: String
 
-    static func prepare(_ source:URL) throws -> Self {
+    static func prepare(_ source:URL) throws -> UpdateFile {
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
         let values = try source.resourceValues(forKeys:[.isRegularFileKey,.fileSizeKey])

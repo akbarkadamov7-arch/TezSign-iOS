@@ -164,37 +164,45 @@ struct ProfileCard:View {
     @State private var udid = ""
     @State private var last:Date?
     var body:some View {
-        VStack(alignment:.leading,spacing:12) {
+        Group {
             if let d = details {
-                let days = Int(ceil(d.expiry.timeIntervalSinceNow/86400))
-                HStack(spacing:16) {
-                    ZStack {
-                        Circle().stroke(.quaternary,lineWidth:6)
-                        Circle().trim(from:0,to:min(1,CGFloat(days)/365)).stroke(.tint,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
-                        VStack { Text("\(days)").font(.title2.bold()); Text("kun qoldi").font(.caption2) }
-                    }.frame(width:90,height:90)
+                Section {
+                    VStack(alignment:.leading,spacing:9) {
+                        Label("\(max(0,Int(ceil(d.expiry.timeIntervalSinceNow/86400)))) kun qoldi",systemImage:"calendar")
+                            .font(.headline).foregroundStyle(.tint)
+                        Text(d.subject).font(.subheadline).fixedSize(horizontal:false,vertical:true)
+                            .textSelection(.enabled)
+                    }.padding(.vertical,8)
+                } header: { Text("Profil muddati") }
+                Section("Profil ma’lumotlari") {
+                    LabeledContent("Turi",value:d.type)
+                    LabeledContent("Jamoa",value:d.team)
+                    LabeledContent("Team ID",value:d.teamID)
                     VStack(alignment:.leading,spacing:6) {
-                        Text("Profil muddati").font(.caption).foregroundStyle(.secondary)
-                        Text(d.subject).font(.headline)
-                    }
-                }
-                LabeledContent("Turi",value:d.type)
-                LabeledContent("Jamoa",value:d.team)
-                LabeledContent("Team ID",value:d.teamID)
-                LabeledContent("Profil uchun ID",value:d.intendedID)
-                LabeledContent("Profil muddati",value:d.expiry.formatted(date:.numeric,time:.omitted))
+                        Text("Profil uchun ID").font(.caption).foregroundStyle(.secondary)
+                        Text(d.intendedID).font(.footnote.monospaced()).fixedSize(horizontal:false,vertical:true).textSelection(.enabled)
+                    }.padding(.vertical,5)
+                    LabeledContent("Amal qiladi",value:d.expiry.formatted(date:.numeric,time:.omitted))
+                }.font(.subheadline)
                 if !d.devices.isEmpty {
-                    TextField("Tekshirish uchun UDID",text:$udid).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
-                    if !udid.isEmpty {
-                        Text(d.devices.contains(where: { $0.caseInsensitiveCompare(udid.trimmingCharacters(in:.whitespacesAndNewlines)) == .orderedSame }) ? "UDID ro‘yxatda" : "UDID topilmadi").bold()
+                    Section("Qurilma") {
+                        TextField("Tekshirish uchun UDID",text:$udid).textInputAutocapitalization(.never).autocorrectionDisabled().font(.subheadline)
+                        if !udid.isEmpty {
+                            Text(d.devices.contains(where: { $0.caseInsensitiveCompare(udid.trimmingCharacters(in:.whitespacesAndNewlines)) == .orderedSame }) ? "UDID ro‘yxatda" : "UDID topilmadi").font(.footnote)
+                        }
                     }
                 }
             }
-            if !issue.isEmpty { Text(issue).foregroundStyle(.orange) }
-            Button("Hozir tekshirish",systemImage:"arrow.clockwise") { refresh() }.buttonStyle(.bordered)
-            if let last { Text("Mahalliy tekshiruv · " + last.formatted(date:.omitted,time:.standard)).font(.caption) }
-            Text("Profil va P12 mosligi tekshiriladi. Apple sertifikatni bekor qilgan-qilmagani bu yerda tekshirilmaydi.").font(.caption).foregroundStyle(.secondary)
-        }.onAppear { refresh() }
+            Section {
+                if !issue.isEmpty { Text(issue).foregroundStyle(.orange).font(.footnote) }
+                Button("Hozir tekshirish",systemImage:"arrow.clockwise") { refresh() }
+            } footer: {
+                VStack(alignment:.leading,spacing:5) {
+                    if let last { Text("Mahalliy tekshiruv · " + last.formatted(date:.omitted,time:.shortened)) }
+                    Text("P12 va profil mosligi tekshiriladi. Sertifikat bekor qilinganini bu yerda aniqlab bo‘lmaydi.")
+                }
+            }
+        }.onAppear { if last == nil { refresh() } }
     }
     func refresh() {
         do { details = try Credentials.read()?.inspect(); issue = "" }

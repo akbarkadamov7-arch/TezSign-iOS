@@ -60,7 +60,7 @@ struct MenuBlock<Content: View>: View {
 }
 
 struct TypePicker: View {
-    @AppStorage("type19") var type = 0
+    @AppStorage("type19") var type = 1
     static let styles:[Font.Design] = [.rounded,.default,.serif]
     var body: some View {
         VStack(alignment:.leading,spacing:14) {

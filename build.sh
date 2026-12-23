@@ -1,6 +1,18 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+if [ "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -lt 26 ]; then
+    selected="$(python3 - <<'PY'
+from pathlib import Path
+import re
+apps = [p for p in Path("/Applications").glob("Xcode_26*.app") if "beta" not in p.name.lower()]
+print(max(apps, key=lambda p: tuple(map(int,re.findall(r'\d+',p.name)))) / "Contents/Developer")
+PY
+)"
+    export DEVELOPER_DIR="$selected"
+fi
+xcodebuild -version
+test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
 stage="$(mktemp -d)"
 swiftc App/UpdatePolicy.swift Tests/UpdateChecks.swift -o "$stage/update-checks"
 "$stage/update-checks"
