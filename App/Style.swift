@@ -23,10 +23,15 @@ struct Intro: View {
     @State private var declined = false
     var review = false
     @Environment(\.dismiss) var dismiss
+    @Environment(\.winter) private var winter
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName:network ? "globe" : "hand.raised.fill").font(.title)
-                .foregroundStyle(Color.coral).frame(width:68,height:68).background(Color.coral.opacity(0.13),in:Circle())
+            if network {
+                Image(systemName:"globe").font(.title)
+                    .foregroundStyle(Color.coral).frame(width:68,height:68).background(Color.coral.opacity(0.13),in:Circle())
+            } else {
+                LogoPicture(logo:winter ? .winter : .plain,side:76)
+            }
             Text(network ? "Tarmoq va maxfiylik" : "TezSign’ga xush kelibsiz").font(.title2.bold())
             Text(network ? "O‘rnatishda qanday ma’lumot uzatiladi?" : "Davom etishdan oldin shartlar bilan tanishing.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -94,6 +99,7 @@ struct Look: View {
                         }
                     }.frame(height:42)
                 }.card()
+                if UIApplication.shared.supportsAlternateIcons { LogoPicker() }
                 TypePicker()
                 Text(problem).foregroundStyle(.orange)
             }.padding(18)
@@ -137,7 +143,7 @@ struct SignedApps:View {
                     OutputCard(url:url,pieces:Frost.card(index),install:install).modifier(LiftIn(delay:url == entries.first ? 0 : 0.07))
                 }
             }.padding(18)
-        }.background(Backdrop()).overlay { Snowfall() }.refreshable {
+        }.background(Backdrop()).refreshable {
             entries = (try? loadOutputs()) ?? entries
         }.overlay { if entries.isEmpty { ContentUnavailableView("IPA topilmadi",systemImage:"tray",description:Text(issue.isEmpty ? "Imzolangan fayllar shu yerda ko‘rinadi." : issue)) } }
         .navigationTitle("Ilovalar")

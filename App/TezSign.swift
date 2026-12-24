@@ -51,6 +51,7 @@ struct Home: View {
     @State private var updatingSelf = false
     @Environment(\.accessibilityReduceMotion) var reduce
     @Environment(\.winter) private var winter
+    @State private var ground = SnowGround()
     @State private var bytes: Int64 = 0
     private let fm = FileManager.default
 
@@ -128,11 +129,13 @@ struct Home: View {
                         }
                         Text("TezSign " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(.plain).padding(.horizontal,20).padding(.vertical,12)
-                }.background(Backdrop()).overlay { Snowfall() }.navigationTitle("Sozlamalar").onAppear { reload() }
+                }.background(Backdrop()).navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar",systemImage:"gearshape") }.tag(2)
         }
         .sensoryFeedback(.selection,trigger:tab)
         .background(Color.black.ignoresSafeArea())
+        .overlay { Snowfall(ground:ground) }
+        .environment(\.snowGround,ground)
         .disabled(busy)
         .overlay {
             if let meter { SigningOverlay(meter: meter) }
@@ -229,7 +232,7 @@ struct Home: View {
         }
         .buttonStyle(.automatic)
         .blackCanvas().navigationTitle("Sertifikat").navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden,for:.tabBar)
+        .withoutTabBar()
         .scrollDismissesKeyboard(.interactively)
         .confirmationDialog("Saqlangan sertifikat o‘chirilsinmi?",isPresented:$confirmRemoval,titleVisibility:.visible) {
             Button("O‘chirish",role:.destructive) {

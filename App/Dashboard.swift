@@ -70,7 +70,6 @@ struct Dashboard: View {
                 }.allowsHitTesting(false)
             }
         }
-        .overlay { Snowfall() }
         .animation(reduce ? nil : .spring(duration: 0.4),value: items.map(\.id))
         .alert("Asl IPA va sozlamalari o‘chirilsinmi?",isPresented: Binding(get: { pending != nil },set: { if !$0 { pending = nil } }),presenting: pending) { app in
             Button("O‘chirish",role: .destructive) { delete(app) }
@@ -126,9 +125,8 @@ struct AppEditor: View {
         if #available(iOS 26.0, *) {
             GlassEffectContainer(spacing:14) {
                 HStack(spacing:14) {
-                    settingsButton.buttonStyle(.glass)
-                    signButton.buttonStyle(.glassProminent)
-                        .overlay { FrostLayer(pieces:[.button]).padding(.leading,14) }
+                    settingsButton.buttonStyle(.glass).snowLedge("options")
+                    signButton.buttonStyle(.glassProminent).snowLedge("sign")
                 }
             }
         } else {
@@ -170,7 +168,7 @@ struct AppEditor: View {
         }
         .blackCanvas()
         .scrollDismissesKeyboard(.interactively)
-        .toolbar(.hidden,for:.tabBar)
+        .withoutTabBar()
         .safeAreaInset(edge:.bottom,spacing:12) {
             actions.padding(.horizontal,20).padding(.vertical,10)
         }

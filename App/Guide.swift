@@ -71,7 +71,7 @@ struct Guide: View {
         .background(Backdrop())
         .sensoryFeedback(.selection,trigger:page)
         .navigationTitle(review ? "Qo‘llanma" : "").navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden,for:.tabBar)
+        .withoutTabBar()
     }
 
     private func turn(to target:Int) {

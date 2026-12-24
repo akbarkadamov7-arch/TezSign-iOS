@@ -164,7 +164,7 @@ struct FileBrowser: View {
                     Text(String(visibleFiles.count)).font(.caption.bold()).padding(6).background(.quaternary,in:Circle())
                 }.font(.headline).foregroundStyle(.white).textCase(nil)
             }
-        }.animation(reduce ? nil : .snappy,value:scope).listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Backdrop()).overlay { Snowfall() }
+        }.animation(reduce ? nil : .snappy,value:scope).listStyle(.insetGrouped).scrollContentBackground(.hidden).background(Backdrop())
         .overlay { if list.isEmpty { Button("＋  Import") { add(folder) }.buttonStyle(.borderedProminent) } }
         .navigationTitle(folder == URL.documentsDirectory ? "Fayllar" : folder.lastPathComponent)
         .searchable(text: $query, prompt: "Qidirish")

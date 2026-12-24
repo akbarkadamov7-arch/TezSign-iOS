@@ -35,7 +35,6 @@ enum Frost: String, Identifiable {
     case bottomRightDust = "FrostBottomRightDust"
     case bottomLeftTree = "FrostBottomLeftTree"
     case bottomLeftDust = "FrostBottomLeftDust"
-    case button = "FrostButton"
 
     var id: String { rawValue }
 
@@ -49,13 +48,12 @@ enum Frost: String, Identifiable {
         case .bottomRightDust: return CGSize(width:116,height:46)
         case .bottomLeftTree: return CGSize(width:138,height:68)
         case .bottomLeftDust: return CGSize(width:109,height:42)
-        case .button: return CGSize(width:89,height:19)
         }
     }
 
     var alignment: Alignment {
         switch self {
-        case .topLeft, .topLeftBig, .topLeftDust, .button: return .topLeading
+        case .topLeft, .topLeftBig, .topLeftDust: return .topLeading
         case .topRight, .topRightDust: return .topTrailing
         case .bottomRightDust: return .bottomTrailing
         case .bottomLeftTree, .bottomLeftDust: return .bottomLeading
@@ -73,7 +71,6 @@ enum Frost: String, Identifiable {
         case .bottomRightDust: return CGSize(width:4,height:4)
         case .bottomLeftTree: return CGSize(width:-7,height:10)
         case .bottomLeftDust: return CGSize(width:-3,height:4)
-        case .button: return CGSize(width:0,height:-1)
         }
     }
 
@@ -137,7 +134,7 @@ struct IconCap: ViewModifier {
     }
 }
 
-// MARK: - Fon va yog‘ayotgan qor
+// MARK: - Fon
 
 struct Backdrop: View {
     @Environment(\.winter) private var winter
@@ -148,84 +145,6 @@ struct Backdrop: View {
                 RadialGradient(colors:[Color(red:0.075,green:0.09,blue:0.133),.clear],center:.topTrailing,startRadius:0,endRadius:460)
             }
         }.ignoresSafeArea()
-    }
-}
-
-/// Qor bosib o‘tgan yo‘l. Tezlik o‘zgarganda parchalar joyidan sakrab ketmaydi.
-private final class SnowTravel {
-    private var last:Date?
-    private var distance = 0.0
-    func advance(to now:Date,speed:Double) -> Double {
-        let step = min(max(now.timeIntervalSince(last ?? now),0),0.1)
-        last = now
-        distance += step*speed
-        return distance
-    }
-}
-
-private struct Flake {
-    let x:Double
-    let start:Double
-    let pace:Double
-    let sway:Double
-    let size:Double
-    let opacity:Double
-    let crystal:Bool
-    init(_ index:Int) {
-        func part(_ step:Double) -> Double { (Double(index)*step + 0.37).truncatingRemainder(dividingBy:1) }
-        x = part(0.6180339)
-        start = part(0.7548776)
-        pace = 0.55 + part(0.5698402)*0.75
-        sway = part(0.3247179)*2*Double.pi
-        crystal = index % 4 == 0
-        size = crystal ? 9 + part(0.8191725)*4 : 2 + part(0.8191725)*3
-        opacity = crystal ? 0.5 : 0.28 + part(0.4501875)*0.4
-    }
-    static let all = (0..<26).map(Flake.init)
-}
-
-struct Snowfall: View {
-    @Environment(\.winter) private var winter
-    @Environment(\.scenePhase) private var phase
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    @AppStorage("snow24") private var enabled = true
-    @AppStorage("snowSpeed24") private var speed = 0.28
-    @State private var travel = SnowTravel()
-    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-
-    var body: some View {
-        ZStack {
-            // Quvvat tejalayotganda qor to‘xtab qolmaydi, butunlay yo‘qoladi.
-            if winter && enabled && !reduce && !lowPower {
-                TimelineView(.animation(minimumInterval:1.0/30,paused:phase != .active)) { timeline in
-                    Canvas { context,size in
-                        draw(context,size,distance:travel.advance(to:timeline.date,speed:14+speed*70))
-                    }
-                }
-            }
-        }
-        .allowsHitTesting(false).accessibilityHidden(true)
-        .onReceive(NotificationCenter.default.publisher(for:.NSProcessInfoPowerStateDidChange).receive(on:RunLoop.main)) { _ in
-            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-        }
-    }
-
-    private func draw(_ context:GraphicsContext,_ size:CGSize,distance:Double) {
-        let height = Double(size.height) + 30
-        guard size.width > 0, height > 30 else { return }
-        var crystal = context.resolve(Image(systemName:"snowflake"))
-        crystal.shading = .color(.white)
-        for flake in Flake.all {
-            let y = (flake.start*height + distance*flake.pace).truncatingRemainder(dividingBy:height) - 15
-            let x = flake.x*Double(size.width) + sin(y/46+flake.sway)*9
-            // Sahifa chetida birdan kesilmasin.
-            let edge = min(1,max(0,min(y,Double(size.height)-y)/44))
-            let rect = CGRect(x:x-flake.size/2,y:y-flake.size/2,width:flake.size,height:flake.size)
-            var layer = context
-            layer.opacity = flake.opacity*edge
-            if flake.crystal { layer.draw(crystal,in:rect) }
-            else { layer.fill(Path(ellipseIn:rect),with:.color(.white)) }
-        }
     }
 }
 
@@ -278,6 +197,7 @@ struct WinterCard: View {
     @AppStorage("winter24") private var enabled = true
     @AppStorage("snow24") private var snow = true
     @AppStorage("snowSpeed24") private var speed = 0.28
+    @Environment(\.accessibilityReduceMotion) private var reduce
     private var inSeason: Bool { Season.isWinter(Date()) }
     var body: some View {
         VStack(alignment:.leading,spacing:13) {
@@ -291,6 +211,10 @@ struct WinterCard: View {
                     Slider(value:$speed).accessibilityLabel("Qor tezligi")
                     Image(systemName:"hare.fill").accessibilityHidden(true)
                 }.foregroundStyle(.secondary).disabled(!snow)
+                if reduce {
+                    Text("iPhone sozlamasida «Reduce Motion» yoqilgan, shuning uchun qor yog‘maydi.")
+                        .font(.footnote).foregroundStyle(.orange).fixedSize(horizontal:false,vertical:true)
+                }
             }.disabled(!enabled || !inSeason)
         }.card([.topLeftBig,.topRightDust,.bottomRightDust]).sensoryFeedback(.selection,trigger:enabled)
     }
