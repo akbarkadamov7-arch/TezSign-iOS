@@ -21,3 +21,31 @@ jobs:
           path: TezSign-unsigned.ipa
           if-no-files-found: error
           retention-days: 3
+  # project.yml dagi yangi versiya bir marta Releases sahifasiga chiqadi.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: TezSign-unsigned
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(sed -n 's/^ *MARKETING_VERSION: "\([0-9.]*\)".*/\1/p' project.yml)"
+          test -n "$version"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            echo "v$version oldin chiqarilgan"
+            exit 0
+          fi
+          mv TezSign-unsigned.ipa "TezSign-$version.ipa"
+          gh release create "v$version" "TezSign-$version.ipa" --target "$GITHUB_SHA" --title "TezSign $version" \
+            --notes "Fayl imzolanmagan. Uni o‘z sertifikatingiz va profilingiz bilan imzolab o‘rnating. iOS 17 va undan yangi versiyalar uchun."

@@ -25,7 +25,7 @@ struct GuideStep: Identifiable {
         GuideStep(id:2,title:"Imzolash va o‘rnatish",lead:"Loyihani oching, qolganini TezSign bajaradi.",scene:.signing,steps:[
             "Xohlasangiz, nomi va logosini o‘zgartiring.",
             "«Imzolash»ni bosing va tugashini kuting.",
-            "Rozilikni yoqib, «O‘rnatish»ni bosing."],
+            "«O‘rnatish»ni bosing va iPhone so‘roviga rozi bo‘ling."],
             note:"O‘rnatish oynasi ochilmasa, Ilovalar bo‘limida «O‘rnatish»ni bosing."),
         GuideStep(id:3,title:"Ikkinchi nusxa o‘rnatish",lead:"Telefonda bor ilovani yana bir marta o‘rnating. Eskisi joyida qoladi.",scene:.copy,steps:[
             "O‘sha ilovaning IPA faylini import qiling.",

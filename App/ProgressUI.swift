@@ -50,7 +50,7 @@ struct MeterView: View {
                 Text("\(percent)%").font(.title3.bold().monospacedDigit()).foregroundStyle(.tint)
                     .contentTransition(.numericText())
             }
-            ProgressView(value: Double(percent),total: 100).tint(Color.coral)
+            ProgressView(value: Double(percent),total: 100)
         }
         .animation(reduce ? nil : .easeOut(duration: 0.15),value: percent)
         .accessibilityElement(children: .combine)

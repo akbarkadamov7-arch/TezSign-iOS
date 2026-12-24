@@ -2,7 +2,7 @@ import Foundation
 
 struct UpdatePolicy {
     static func permits(_ info:[String:Any], current:[String:Any]) throws -> String {
-        guard info["CFBundleIdentifier"] as? String == "uz.akbar.TezSign",
+        guard info["CFBundleIdentifier"] as? String == "uz.tezstore.tezsign",
               info["CFBundleExecutable"] as? String == "TezSign",
               info["CFBundlePackageType"] as? String == "APPL" else {
             throw Problem("Bu TezSign yangilanishi emas. Asl TezSign IPA faylini tanlang.")

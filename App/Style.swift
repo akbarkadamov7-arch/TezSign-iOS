@@ -39,7 +39,7 @@ struct Intro: View {
                 VStack(alignment:.leading,spacing:15) {
                     if network {
                         block("lock.shield.fill","Mahalliy ma’lumotlar","IPA qurilmada imzolanadi. Saqlangan P12, parol va profil iPhone Keychain’ida turadi.")
-                        block("antenna.radiowaves.left.and.right","O‘rnatish xizmati","Rozilik bersangiz, api.palera.in saytiga Bundle ID, versiya, mahalliy port va vaqtinchalik fayl yo‘li yuboriladi. Xizmat IP manzilingizni ham ko‘radi. IPA va P12 yuborilmaydi.")
+                        block("antenna.radiowaves.left.and.right","O‘rnatish xizmati","«O‘rnatish»ni bosganingizda api.palera.in saytiga Bundle ID, versiya, mahalliy port va vaqtinchalik fayl yo‘li yuboriladi. Xizmat IP manzilingizni ham ko‘radi. IPA va P12 yuborilmaydi.")
                         block("exclamationmark.triangle.fill","Internet kerak bo‘ladigan holatlar","Manifest olish va tashqi havolalarni ochish uchun internet kerak. O‘rnatish so‘rovini iOS rad qilishi mumkin.")
                     } else {
                         Text("FOYDALANISH SHARTLARI").font(.caption.bold()).tracking(2).foregroundStyle(Color.coral)

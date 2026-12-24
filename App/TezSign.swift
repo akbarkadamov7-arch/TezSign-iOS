@@ -99,7 +99,7 @@ struct Home: View {
                             NavigationLink {
                                 Form {
                                     Label("Mahalliy o‘rnatish",systemImage:"checkmark.circle.fill").foregroundStyle(.tint)
-                                    Text("IPA telefonda qoladi. O‘rnatish uchun api.palera.in orqali manifest olinadi. Har safar rozilik so‘raladi.")
+                                    Text("IPA telefonda qoladi. «O‘rnatish»ni bosganingizda api.palera.in saytiga Bundle ID, versiya, mahalliy port va vaqtinchalik fayl yo‘li yuboriladi. Xizmat IP manzilingizni ham ko‘radi. IPA va P12 yuborilmaydi.")
                                 }.blackCanvas().navigationTitle("O‘rnatish xizmati").navigationBarTitleDisplayMode(.inline)
                             } label: { MenuLine("O‘rnatish xizmati","Mahalliy o‘rnatish","iphone.gen3") }
                             Divider().padding(.leading,45)

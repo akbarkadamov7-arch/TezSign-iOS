@@ -29,6 +29,8 @@ app="$stage/Payload/TezSign.app"
 ditto "$stage/Build/Build/Products/Release-iphoneos/TezSign.app" "$app"
 plutil -lint "$app/Info.plist"
 lipo "$app/TezSign" -verify_arch arm64
+# UpdatePolicy.swift shu ID’ni kutadi.
+test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "uz.tezstore.tezsign"
 plutil -extract CFBundleIcons.CFBundleAlternateIcons.AppIconWinter xml1 -o /dev/null "$app/Info.plist" \
     || echo "::warning::Yangi yil ikonkasi Info.plist ichida topilmadi"
 # Sign a copy of the app with the bundled Zsign code: the profile must stay inside.

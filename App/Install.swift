@@ -29,11 +29,11 @@ final class LocalInstall: ObservableObject {
         if percent == next && !failure && delivered.count != range.count { return }
         failure = false
         percent = next
-        status = next == 100 ? "IPA iOS’ga uzatildi. Yakuniy o‘rnatishni bosh ekranda tekshiring." :
+        status = next == 100 ? "iPhone’ga uzatildi. Bosh ekranni tekshiring." :
             "IPA uzatilmoqda · " + ByteCountFormatter.string(fromByteCount: Int64(delivered.count),countStyle: .file) + " / " + ByteCountFormatter.string(fromByteCount: Int64(total),countStyle: .file)
     }
     private var listener: NWListener?
-    private let queue = DispatchQueue(label: "uz.akbar.TezSign.install")
+    private let queue = DispatchQueue(label: "uz.tezstore.tezsign.install")
     private var expiry: DispatchWorkItem?
     private var background = UIBackgroundTaskIdentifier.invalid
 

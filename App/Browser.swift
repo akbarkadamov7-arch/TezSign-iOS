@@ -40,41 +40,6 @@ struct ImportPanel: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UIDocumentPickerViewController, context: Context) {}
 }
 
-struct InstallPanel: View {
-    let file: URL
-    @ObservedObject var service: LocalInstall
-    @State private var approved = false
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section("IPA") {
-                    InstallSummary(file:file,service:service)
-                    Text(file.lastPathComponent)
-                    ShareLink(item: file) { Label("Ulashish", systemImage: "square.and.arrow.up") }
-                }
-                Section("Mahalliy o‘rnatish · Sinov") {
-                    Label("IPA iPhone’da qoladi",systemImage: "lock.shield.fill")
-                    Text("«O‘rnatish» bosilganda api.palera.in saytiga faqat Bundle ID, versiya, mahalliy port va vaqtinchalik yo‘l yuboriladi. Imzolash kaliti va parol yuborilmaydi.").font(.footnote)
-                    Text("Internet kerak. iOS mahalliy manzilni rad qilishi mumkin.").font(.footnote).foregroundStyle(.secondary)
-                    Toggle("Manifest uchun ma’lumot yuborishga roziman", isOn: $approved)
-                    Button {
-                        do { try service.start(file) }
-                        catch { service.fail(explain(error)) }
-                    } label: { Label("O‘rnatish",systemImage: "arrow.down.app.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).disabled(!approved || service.active)
-                    if !service.status.isEmpty {
-                        MeterView(label: service.failure ? "Xatolik" : service.percent == 100 ? "IPA uzatildi" : "O‘rnatish",percent: service.percent)
-                        Text(service.status).foregroundStyle(service.failure ? Color.orange : Color.primary).textSelection(.enabled)
-                        if service.active { Button("To‘xtatish",role: .destructive) { service.stop() } }
-                        Text("100% — fayl uzatish tugaganini bildiradi. iOS yakuniy natijani ilovaga qaytarmaydi.").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }.blackCanvas().navigationTitle("O‘rnatish").interactiveDismissDisabled(service.active && service.percent < 100)
-            .onDisappear { service.stop() }
-        }
-    }
-}
-
 struct FileBrowser: View {
     let folder: URL
     let choose: (URL) -> Void
