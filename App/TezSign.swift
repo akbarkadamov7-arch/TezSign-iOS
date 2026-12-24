@@ -92,7 +92,7 @@ struct Home: View {
                             }
                             Divider().padding(.leading,45)
                             NavigationLink { DefaultConfig() } label: {
-                                MenuLine("Imzolash sozlamalari","Eksport, siqish va ruxsatlar","slider.horizontal.3")
+                                MenuLine("Imzolash sozlamalari","Fayl turi, hajmi va qo‘shimchalar","slider.horizontal.3")
                             }
                             Divider().padding(.leading,45)
                             NavigationLink {
@@ -126,7 +126,7 @@ struct Home: View {
                             Divider().padding(.leading,45)
                             Link(destination:URL(string:"https://tezstore.uz")!) { MenuLine("Tezstore","tezstore.uz","bag") }
                         }
-                        Text("TezSign 2.4").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        Text("TezSign " + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }.buttonStyle(.plain).padding(.horizontal,20).padding(.vertical,12)
                 }.background(Backdrop()).overlay { Snowfall() }.navigationTitle("Sozlamalar").onAppear { reload() }
             }.tabItem { Label("Sozlamalar",systemImage:"gearshape") }.tag(2)
@@ -410,9 +410,7 @@ struct Options: View {
                     .font(.subheadline.monospaced())
             }.padding(.vertical,5)
         }
-        Section("Eksport") {
-            configMenus
-        }
+        ExportSection(config:$job.config)
         Section {
             if let lib = job.library {
                 Text(lib.lastPathComponent).font(.subheadline).textSelection(.enabled)
@@ -425,20 +423,5 @@ struct Options: View {
                 Label(job.library == nil ? "Dylib qo‘shish" : "Dylib almashtirish",systemImage:"plus.circle")
             }
         } header: { Text("Plaginlar") } footer: { Text("Faqat ishonchli kutubxonani tanlang.") }
-    }
-
-    private var configMenus:some View {
-        Group {
-            Picker("Format",selection:$job.config.format) {
-                Text("Asl").tag(0)
-                Text("IPA").tag(1)
-                Text("TIPA").tag(2)
-            }
-            Picker("Siqish",selection:$job.config.level) {
-                Text("Tez").tag(0)
-                Text("Standart").tag(1)
-                Text("Maksimal").tag(2)
-            }
-        }.pickerStyle(.menu)
     }
 }

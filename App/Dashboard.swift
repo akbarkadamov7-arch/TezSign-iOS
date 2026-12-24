@@ -112,7 +112,7 @@ struct AppEditor: View {
     private var settingsButton: some View {
         Button { showOptions = true } label: {
             Image(systemName:"slider.horizontal.3").font(.title3).frame(width:34,height:36)
-        }.accessibilityLabel("Loyiha sozlamalari")
+        }.accessibilityLabel("Qo‘shimcha sozlamalar")
     }
 
     private var signButton: some View {
@@ -175,7 +175,7 @@ struct AppEditor: View {
             actions.padding(.horizontal,20).padding(.vertical,10)
         }
         .sheet(isPresented:$showOptions) {
-            ConfigPanel(config:$job.config)
+            ProjectConfig(config:$job.config)
                 .presentationDetents([.fraction(0.73),.large])
                 .presentationDragIndicator(.visible)
         }

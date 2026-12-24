@@ -172,13 +172,22 @@ struct Job {
         let profile = root.appendingPathComponent("profile.mobileprovision")
         try credentials.key.write(to: key, options: .completeFileProtection)
         try credentials.profile.write(to: profile, options: .completeFileProtection)
-        let embedded = app.appendingPathComponent("embedded.mobileprovision")
-        if fm.fileExists(atPath: embedded.path) { try fm.removeItem(at: embedded) }
+        // Profiles left by an earlier signer, also inside extensions, must not end up under the new signature.
+        for path in try fm.subpathsOfDirectory(atPath: app.path)
+        where (path as NSString).lastPathComponent == "embedded.mobileprovision" {
+            try fm.removeItem(at: app.appendingPathComponent(path))
+        }
+        let oldSignature = app.appendingPathComponent("_CodeSignature")
+        if fm.fileExists(atPath: oldSignature.path) { try fm.removeItem(at: oldSignature) }
         meter.mark("Kodga imzo qo‘yilmoqda",52)
         guard Zsign.sign(appPath: app.path, provisionPath: profile.path, p12Path: key.path,
                          p12Password: credentials.password, customIdentifier: identifier,
                          customName: title, completion: { _ in }) else {
             throw Problem("ZSign imzo yarata olmadi. Aniq sabab qaytarilmadi. Shifrlanmagan IPA bilan, qo‘shimcha dylibsiz sinang.")
+        }
+        let unsigned = SignedParts.missing(binary: binary) { fm.fileExists(atPath: app.appendingPathComponent($0).path) }
+        guard unsigned.isEmpty else {
+            throw Problem("Imzolash oxiriga yetmadi. Ilova ichida yo‘q: " + unsigned.joined(separator: ", ") + ".")
         }
         let temp = root.appendingPathComponent("signed.ipa")
         let packing = Progress(totalUnitCount: 0)
@@ -187,9 +196,10 @@ struct Job {
         meter.mark("Natija tekshirilmoqda",98)
         let output = try Archive(url: temp,accessMode: .read)
         let base = "Payload/" + app.lastPathComponent + "/"
-        guard output[base + "Info.plist"] != nil, output[base + binary] != nil,
-              output[base + "embedded.mobileprovision"] != nil, output[base + "_CodeSignature/CodeResources"] != nil
-        else { throw Problem("Yig‘ilgan IPA ichida imzo yoki profil topilmadi. Boshqa IPA bilan sinang.") }
+        let lost = SignedParts.missing(binary: binary) { output[base + $0] != nil }
+        guard lost.isEmpty else {
+            throw Problem("Yig‘ilgan IPA to‘liq emas. Ichida yo‘q: " + lost.joined(separator: ", ") + ".")
+        }
         guard let entry = output[base + "Info.plist"], entry.uncompressedSize < 8388608 else { throw Problem("Natija Info.plist topilmadi.") }
         var data = Data()
         let checksum = try output.extract(entry) { data.append($0) }

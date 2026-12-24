@@ -31,7 +31,7 @@ struct ProjectSettings: Codable, Hashable {
     func apply(_ info: inout [String:Any], app:URL) throws {
         if !minimum.isEmpty {
             guard minimum.range(of:"^[0-9]{1,2}([.][0-9]{1,2}){1,2}$",options:.regularExpression) != nil else {
-                throw Problem("Minimal iOS qiymatini 16.0 kabi kiriting.")
+                throw Problem("Eng past iOS versiyasini 16.0 kabi kiriting.")
             }
             info["MinimumOSVersion"] = minimum
         }
@@ -66,86 +66,6 @@ struct ProjectSettings: Codable, Hashable {
             try zip.addEntry(with:"Payload/"+path,relativeTo:payload.deletingLastPathComponent(),compressionMethod:method)
             progress.completedUnitCount += 1
         }
-    }
-}
-
-struct ConfigChoices: View {
-    @Binding var config: ProjectSettings
-    var body: some View {
-        VStack(alignment:.leading,spacing:12) {
-            Label("Eksport formati",systemImage:"square.and.arrow.up.fill").font(.headline)
-            Picker("Eksport",selection:$config.format) {
-                Text("Asl").tag(0); Text("IPA").tag(1); Text("TIPA").tag(2)
-            }.pickerStyle(.segmented)
-            Label("Siqish darajasi",systemImage:"archivebox.fill").font(.headline)
-            Picker("Siqish",selection:$config.level) {
-                Text("Tez").tag(0); Text("Standart").tag(1); Text("Maksimal").tag(2)
-            }.pickerStyle(.segmented)
-            Text(["Siqilmaydi.","Tayyor media fayllari qayta siqilmaydi.","Barcha fayllar Deflate bilan siqiladi."][config.level]).font(.caption).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct ConfigPanel: View {
-    @Binding var config:ProjectSettings
-    @Environment(\.dismiss) var dismiss
-    var defaults = false
-    var close: (() -> Void)? = nil
-    @Environment(\.accessibilityReduceMotion) private var reduce
-    func chip(_ name:String,_ symbol:String,_ on:Binding<Bool>) -> some View {
-        Button { on.wrappedValue.toggle() } label: {
-            HStack(spacing:6) {
-                Image(systemName:symbol).font(.body.weight(.semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .frame(width:24,height:24).accessibilityHidden(true)
-                Text(name).lineLimit(2).minimumScaleFactor(0.78)
-            }.font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,minHeight:48)
-                .padding(.horizontal,4).foregroundStyle(.white)
-                .background(on.wrappedValue ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.09)),in:RoundedRectangle(cornerRadius:13))
-        }.buttonStyle(SpringPress()).animation(reduce ? nil : .snappy,value:on.wrappedValue)
-        .sensoryFeedback(.selection,trigger:on.wrappedValue).accessibilityAddTraits(on.wrappedValue ? .isSelected : []).accessibilityValue(on.wrappedValue ? "Yoqilgan" : "O‘chiq")
-    }
-    var body: some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:16) {
-                HStack {
-                    Text(defaults ? "Standart sozlamalar" : "Loyiha sozlamalari").font(.title3.bold())
-                    Spacer()
-                    Button("Tayyor") { if let close { close() } else { dismiss() } }
-                }
-                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10) {
-                    chip("Files ruxsati","folder",$config.files)
-                    chip("URL’ni olib tashlash","link",$config.removeURLs)
-                    chip("Fayl importi","square.and.arrow.down",$config.documentImport)
-                    chip("Game Mode","gamecontroller",$config.game)
-                    chip("Oq ikonkani tiklash","sun.max",$config.repairIcon)
-                    chip("Avtomatik ikonka","moon",$config.autoIcon)
-                    chip("Watch’ni olib tashlash","applewatch",$config.removeWatch)
-                    chip("–signed qo‘shish","tag",$config.suffix)
-                }
-                Toggle("Imzolangach o‘rnatish oynasini ochish",isOn:$config.showInstall)
-                Divider()
-                HStack {
-                    Text("Minimal iOS")
-                    TextField("Asl",text:$config.minimum).multilineTextAlignment(.trailing).keyboardType(.numbersAndPunctuation)
-                        .autocorrectionDisabled()
-                    if !config.minimum.isEmpty { Button("Tiklash") { config.minimum = "" } }
-                }
-                if defaults { ConfigChoices(config:$config) }
-                Text("Minimal iOS qiymati ilova kodini eski tizimga moslashtirmaydi. Fayl importi Files menyusiga tur qo‘shadi, faylni ochish ilova kodiga bog‘liq. Avtomatik ikonka tizimga ko‘rinishni tanlashga imkon beradi.").font(.caption).foregroundStyle(.secondary)
-                if !defaults { Button("Standart sozlamalarni tiklash") { config = .defaults } }
-            }.padding(20)
-        }.scrollDismissesKeyboard(.interactively)
-    }
-}
-
-struct DefaultConfig: View {
-    @State private var prefs = ProjectSettings.defaults
-    var body: some View {
-        ConfigPanel(config:$prefs,defaults:true).background(Color.ink).navigationBarTitleDisplayMode(.inline)
-            .onChange(of:prefs) {
-                if let data = try? JSONEncoder().encode(prefs) { UserDefaults.standard.set(data,forKey:"defaultConfig17") }
-            }
     }
 }
 
