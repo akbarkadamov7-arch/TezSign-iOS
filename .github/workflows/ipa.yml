@@ -6,11 +6,16 @@ on:
 permissions:
   contents: read
 jobs:
+  # GitHub 15 daqiqada bo‘sh Mac topolmasa, yig‘ishni boshlamay bekor qiladi. Shunda navbatdagi Mac sinaladi.
+  # Yig‘ish boshlanib, xato bilan tugasa, qayta urinilmaydi.
   build:
-    # Intel Mac: Xcode bir xil, Apple chipli Mac’lar esa navbati to‘lib, yig‘ishni bekor qilgan.
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 40
-    steps:
+    outputs: &outputs
+      started: ${{ steps.started.outputs.yes }}
+    steps: &steps
+      - id: started
+        run: echo "yes=1" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -22,10 +27,45 @@ jobs:
           path: TezSign-unsigned.ipa
           if-no-files-found: error
           retention-days: 3
+  build2:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result != 'skipped' && needs.build.outputs.started != '1' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    outputs: *outputs
+    steps: *steps
+  build3:
+    needs: build2
+    if: ${{ !cancelled() && needs.build2.result != 'skipped' && needs.build2.outputs.started != '1' }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    outputs: *outputs
+    steps: *steps
+  build4:
+    needs: build3
+    if: ${{ !cancelled() && needs.build3.result != 'skipped' && needs.build3.outputs.started != '1' }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    outputs: *outputs
+    steps: *steps
+  build5:
+    needs: build4
+    if: ${{ !cancelled() && needs.build4.result != 'skipped' && needs.build4.outputs.started != '1' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    outputs: *outputs
+    steps: *steps
+  build6:
+    needs: build5
+    if: ${{ !cancelled() && needs.build5.result != 'skipped' && needs.build5.outputs.started != '1' }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    outputs: *outputs
+    steps: *steps
   # project.yml dagi yangi versiya bir marta Releases sahifasiga chiqadi.
   release:
-    needs: build
-    if: github.ref == 'refs/heads/main'
+    needs: [build, build2, build3, build4, build5, build6]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && contains(needs.*.result, 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
