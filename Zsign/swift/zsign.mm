@@ -54,6 +54,15 @@ bool CheckIfSigned(NSString *filePath) {
 	}
 }
 
+bool IsEncrypted(NSString *filePath) {
+	@autoreleasepool {
+		ZMachO machO;
+		bool encrypted = machO.Init([filePath UTF8String]) && machO.IsEncrypted();
+		machO.Free();
+		return encrypted;
+	}
+}
+
 bool InjectDyLib(NSString *filePath, NSString *dylibPath, bool weakInject) {
 	ZTimer gtimer;
 	@autoreleasepool {
@@ -186,7 +195,6 @@ int zsign(
 	bool bForce = true;
 	bool bWeakInject = false;
 	bool bAdhoc = adhoc;
-	bool bSHA256Only = false;
 	
 	string strCertFile;
 	string strPKeyFile;
@@ -215,7 +223,7 @@ int zsign(
 	}
 	
 	ZSignAsset zsa;
-	if (!zsa.Init(strCertFile, strPKeyFile, strProvFile, strEntitleFile, strPassword, bAdhoc, bSHA256Only, false)) {
+	if (!zsa.Init(strCertFile, strPKeyFile, strProvFile, strEntitleFile, strPassword, bAdhoc, zsa.m_bSHA256Only, false)) {
 		return -1;
 	}
 	

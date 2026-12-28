@@ -14,6 +14,12 @@ public enum Zsign {
 	static public func checkSigned(appExecutable: String) -> Bool {
 		CheckIfSigned(appExecutable)
 	}
+	/// Checks if the MachO-file is still encrypted by the App Store
+	/// - Parameter appExecutable: Executable
+	/// - Returns: True if it can't start on this device after signing
+	static public func isEncrypted(appExecutable: String) -> Bool {
+		IsEncrypted(appExecutable)
+	}
 	/// Injects a load command to an executable
 	/// - Parameters:
 	///   - appExecutable: Executable

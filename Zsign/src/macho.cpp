@@ -14,7 +14,7 @@ ZMachO::ZMachO()
 
 ZMachO::~ZMachO()
 {
-	FreeArchOes();
+	Free(); // a file that could not be signed is still mapped here
 }
 
 bool ZMachO::Init(const char* szFile)
@@ -31,8 +31,9 @@ bool ZMachO::InitV(const char* szPath, ...)
 
 bool ZMachO::Free()
 {
+	const bool bClosed = CloseFile(); // before FreeArchOes, which forgets the mapping
 	FreeArchOes();
-	return CloseFile();
+	return bClosed;
 }
 
 bool ZMachO::NewArchO(uint8_t* pBase, uint32_t uLength)
@@ -72,6 +73,10 @@ bool ZMachO::OpenFile(const char* szPath)
 				fat_arch* pFatArch = (fat_arch*)(m_pBase + sizeof(fat_header) + sizeof(fat_arch) * i);
 				uint8_t* pArchBase = m_pBase + ((FAT_MAGIC == magic) ? pFatArch->offset : LE(pFatArch->offset));
 				uint32_t uArchLength = (FAT_MAGIC == magic) ? pFatArch->size : LE(pFatArch->size);
+				if ((uint64_t)(pArchBase - m_pBase) + uArchLength > m_sSize) { // e.g. a Java class, which starts with the same bytes
+					ZLog::ErrorV(">>> Invalid arch offset in fat mach-o file!\n");
+					return false;
+				}
 				if (!NewArchO(pArchBase, uArchLength)) {
 					ZLog::ErrorV(">>> Invalid arch file in fat mach-o file!\n");
 					return false;
@@ -101,6 +106,7 @@ bool ZMachO::CloseFile()
 		ZLog::ErrorV(">>> CodeSign write(munmap) failed! Error: %p, %lu, %s\n", m_pBase, m_sSize, strerror(errno));
 		return false;
 	}
+	m_pBase = NULL;
 	return true;
 }
 
@@ -121,11 +127,54 @@ bool ZMachO::CheckSignature() const
 	);
 }
 
+// Store copies stay encrypted for the account that bought them: they can be signed and installed, but never start.
+bool ZMachO::IsEncrypted() const
+{
+	return std::any_of(m_arrArchOes.cbegin(), m_arrArchOes.cend(),
+		[](ZArchO const * archo) {
+			return archo->m_bEncrypted;
+		}
+	);
+}
+
+// Object files and the like are plain resources for iOS: they have no place for a signature and need none.
+bool ZMachO::IsLoadable() const
+{
+	return std::any_of(m_arrArchOes.cbegin(), m_arrArchOes.cend(),
+		[](ZArchO const * archo) {
+			return MH_EXECUTE == archo->m_uFileType || MH_DYLIB == archo->m_uFileType || MH_BUNDLE == archo->m_uFileType;
+		}
+	);
+}
+
+// Tweak libraries often carry an arm64e slice from before iOS 14, without the ABI bit in its subtype.
+// iOS 26 compares the slice with the fat header and refuses the whole file, so the app closes at launch.
+// Must run before signing, because the slice header is covered by the signature.
+void ZMachO::RenewOldArm64eSlices()
+{
+	const uint32_t magic = *((uint32_t*)m_pBase);
+	if (FAT_CIGAM != magic) { // on disk a fat header is always big-endian
+		return;
+	}
+
+	fat_arch* arrFatArches = (fat_arch*)(m_pBase + sizeof(fat_header));
+	for (size_t i = 0; i < m_arrArchOes.size(); i++) {
+		mach_header* pHeader = m_arrArchOes[i]->m_pHeader;
+		if (MH_MAGIC_64 != pHeader->magic || CPU_TYPE_ARM64 != (uint32_t)pHeader->cputype ||
+			CPU_SUBTYPE_ARM64E != ((uint32_t)pHeader->cpusubtype & ~CPU_SUBTYPE_MASK)) {
+			continue;
+		}
+		pHeader->cpusubtype = (uint32_t)pHeader->cpusubtype | CPU_SUBTYPE_LIB64;
+		arrFatArches[i].cpusubtype = BE((uint32_t)pHeader->cpusubtype);
+	}
+}
+
 bool ZMachO::Sign(ZSignAsset* pSignAsset, bool bForce, string strBundleId, string strInfoSHA1, string strInfoSHA256, const string& strCodeResourcesData)
 {
 	if (NULL == m_pBase || m_arrArchOes.empty()) {
 		return false;
 	}
+	RenewOldArm64eSlices();
 
 	for (size_t i = 0; i < m_arrArchOes.size(); i++) {
 		ZArchO* archo = m_arrArchOes[i];

@@ -191,7 +191,10 @@ bool ZBundle::GenerateCodeResources(const string& strFolder, jvalue& jvCodeRes)
 		string strFile = strFolder + "/" + strKey;
 		string strSHA1Base64;
 		string strSHA256Base64;
-		ZSHA::SHABase64File(strFile.c_str(), strSHA1Base64, strSHA256Base64);
+		if (!ZSHA::SHABase64File(strFile.c_str(), strSHA1Base64, strSHA256Base64)) {
+			ZLog::ErrorV(">>> Can't get file SHASum! %s\n", strFile.c_str());
+			return false;
+		}
 
 #ifdef _WIN32
 		strKey = ic.A2U8(strKey);
@@ -301,10 +304,13 @@ bool ZBundle::SignNode(jvalue& jvNode)
 			string strFile = jvNode["files"][i];
 			ZLog::PrintV(">>> SignFile: \t%s\n", strFile.c_str());
 			ZMachO macho;
-			if (macho.InitV("%s/%s", m_strAppFolder.c_str(), strFile.c_str())) {
-				macho.Sign(m_pSignAsset, m_bForceSign, "", "", "", "");
-			} else {
+			if (!macho.InitV("%s/%s", m_strAppFolder.c_str(), strFile.c_str())) {
 				ZLog::WarnV(">>> Warning: Skipping non-Mach-O file: \t%s\n", strFile.c_str());
+			} else if (macho.IsLoadable()) {
+				if (!macho.Sign(m_pSignAsset, m_bForceSign, "", "", "", "")) {
+					ZLog::ErrorV(">>> Can't sign file! %s\n", strFile.c_str());
+					return false;
+				}
 			}
 		}
 	}

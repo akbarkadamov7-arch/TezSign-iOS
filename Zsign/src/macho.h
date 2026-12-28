@@ -13,6 +13,8 @@ public:
 	bool Free();
 	void PrintInfo();
 	bool CheckSignature() const;
+	bool IsEncrypted() const;
+	bool IsLoadable() const;
 	bool Sign(ZSignAsset* pSignAsset,
 				bool bForce, 
 				string strBundleId, 
@@ -31,6 +33,7 @@ private:
 	bool NewArchO(uint8_t* pBase, uint32_t uLength);
 	void FreeArchOes();
 	bool ReallocCodeSignSpace();
+	void RenewOldArm64eSlices();
 
 private:
 	size_t			m_sSize;

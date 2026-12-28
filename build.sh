@@ -33,7 +33,7 @@ lipo "$app/TezSign" -verify_arch arm64
 test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = "uz.tezstore.tezsign"
 plutil -extract CFBundleIcons.CFBundleAlternateIcons.AppIconWinter xml1 -o /dev/null "$app/Info.plist" \
     || echo "::warning::Yangi yil ikonkasi Info.plist ichida topilmadi"
-# Sign a copy of the app with the bundled Zsign code: the profile must stay inside.
+# Sign a copy of the app with the bundled Zsign code, then let Apple's codesign read the result.
 crypto="$(brew --prefix openssl@3)"
 if [ ! -d "$crypto/include/openssl" ]; then brew install openssl@3; fi
 code=Zsign/src
@@ -41,7 +41,15 @@ clang++ -std=c++17 -O1 -w -I"$code" -I"$code/common" -I"$crypto/include" Tests/S
     "$code"/{archo,bundle,macho,openssl,signing}.cpp "$code"/common/{base64,fs,json,log,sha,timer,util}.cpp \
     -L"$crypto/lib" -lcrypto -o "$stage/signing-checks"
 ditto "$app" "$stage/Check/TezSign.app"
-"$stage/signing-checks" "$stage/Check/TezSign.app"
+mkdir "$stage/Identity"
+PATH="$crypto/bin:$PATH" bash Tests/make-identity.sh "$stage/Identity"
+"$stage/signing-checks" "$stage/Check/TezSign.app" "$stage/Identity"
+codesign --verify --deep --verbose=4 "$stage/Check/TezSign.app"
+codesign --display --entitlements - --verbose=4 "$stage/Check/TezSign.app" > "$stage/codesign.txt" 2>&1
+cat "$stage/codesign.txt"
+grep -q "Hash choices=sha256$" "$stage/codesign.txt"
+grep -q "application-identifier" "$stage/codesign.txt"
+if grep -qi "invalid entitlements" "$stage/codesign.txt"; then exit 1; fi
 out="$PWD/TezSign-unsigned.ipa"
 (cd "$stage" && /usr/bin/zip -qry TezSign.ipa Payload && unzip -tq TezSign.ipa)
 cp "$stage/TezSign.ipa" "$out"

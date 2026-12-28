@@ -139,6 +139,9 @@ struct Job {
         guard fm.isExecutableFile(atPath: exe.path) || fm.fileExists(atPath: exe.path) else {
             throw Problem("Ilova fayli topilmadi")
         }
+        guard !Zsign.isEncrypted(appExecutable: exe.path) else {
+            throw Problem("Bu ilova App Store himoyasi bilan yopilgan. Imzolansa ham ochilmaydi. Himoyasi ochilgan (decrypted) IPA kerak.")
+        }
         let requestedID = identifier.isEmpty ? (info["CFBundleIdentifier"] as? String ?? "") : identifier
         guard !requestedID.isEmpty else { throw Problem("Bundle ID topilmadi.") }
         meter.note("Bundle ID · " + requestedID)
@@ -172,13 +175,11 @@ struct Job {
         let profile = root.appendingPathComponent("profile.mobileprovision")
         try credentials.key.write(to: key, options: .completeFileProtection)
         try credentials.profile.write(to: profile, options: .completeFileProtection)
-        // Profiles left by an earlier signer, also inside extensions, must not end up under the new signature.
+        // What an earlier signer left, also inside extensions and libraries, must not end up under the new signature.
         for path in try fm.subpathsOfDirectory(atPath: app.path)
-        where (path as NSString).lastPathComponent == "embedded.mobileprovision" {
+        where ["embedded.mobileprovision","_CodeSignature"].contains((path as NSString).lastPathComponent) {
             try fm.removeItem(at: app.appendingPathComponent(path))
         }
-        let oldSignature = app.appendingPathComponent("_CodeSignature")
-        if fm.fileExists(atPath: oldSignature.path) { try fm.removeItem(at: oldSignature) }
         meter.mark("Kodga imzo qo‘yilmoqda",52)
         guard Zsign.sign(appPath: app.path, provisionPath: profile.path, p12Path: key.path,
                          p12Password: credentials.password, customIdentifier: identifier,
