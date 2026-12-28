@@ -7,8 +7,9 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 20
+    # Intel Mac: Xcode bir xil, Apple chipli Mac’lar esa navbati to‘lib, yig‘ishni bekor qilgan.
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
